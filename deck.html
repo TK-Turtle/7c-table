@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>デッキビルダー | にじなな シミュレータ</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="rainbow-bar"></div>
+  <header>
+    <h1>にじなな デッキビルダー（WASM公式構築ルール検証）</h1>
+    <nav>
+      <a href="./index.html">ホーム</a>
+      <a href="./battle.html">対戦シミュレータ</a>
+      <a href="./deck.html" class="active">デッキビルダー</a>
+      <a href="./cards.html">全カード・公式Q&amp;A図鑑</a>
+    </nav>
+  </header>
+  <main>
+    <section class="panel zone-row">
+      <label>デッキ名: <input id="deckName" type="text" value="マイデッキ1" /></label>
+      <label>チャンネル: <select id="chSel"></select></label>
+      <button id="saveBtn" class="btn primary">ローカル保存（対戦で使用可）</button>
+      <button id="clearBtn" class="btn">クリア</button>
+      <span id="deckStats" class="badge">0 / 50 枚</span>
+    </section>
+
+    <section id="validationBox" class="panel"></section>
+
+    <div class="board-layout">
+      <section>
+        <div class="panel zone-row">
+          <input id="filterInput" type="text" placeholder="候補カード検索" style="min-width:220px" />
+          <span class="muted">チャンネルとクラス一致するカードのみ表示</span>
+        </div>
+        <div id="poolGrid" class="card-grid"></div>
+      </section>
+      <aside class="panel">
+        <h3 style="margin-top:0">現在のメインデッキ</h3>
+        <div id="deckList"></div>
+      </aside>
+    </div>
+  </main>
+
+  <script type="module">
+    import { NijinanaWasm } from "./wasm_bridge.js";
+
+    let wasm = null;
+    let cards = [];
+    let counts = new Map();
+
+    function el(tag, cls, text) {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text !== undefined) n.textContent = text;
+      return n;
+    }
+
+    function currentCardArray() {
+      const arr = [];
+      for (const [did, cnt] of counts.entries()) {
+        for (let i = 0; i < cnt; i++) arr.push(did);
+      }
+      return arr;
+    }
+
+    function renderValidation() {
+      const chId = Number(document.getElementById("chSel").value);
+      const arr = currentCardArray();
+      document.getElementById("deckStats").textContent = `${arr.length} / 50 枚`;
+      const res = wasm.validateDeck(chId, arr);
+      const box = document.getElementById("validationBox");
+      box.replaceChildren();
+      if (res.valid) {
+        box.appendChild(el("div", "ok-text", "✓ 公式デッキ構築ルール適合（50枚・クラス・4枚上限・IRIS ONE・限定すべてOK）"));
+      } else {
+        box.appendChild(el("div", "err-text", `構築ルール未達（${res.errors.length}件）:`));
+        for (const e of res.errors) {
+          box.appendChild(el("div", "err-text", `・${e}`));
+        }
+      }
+      document.getElementById("saveBtn").disabled = !res.valid;
+    }
+
+    function renderDeckList() {
+      const box = document.getElementById("deckList");
+      box.replaceChildren();
+      for (const [did, cnt] of counts.entries()) {
+        if (cnt <= 0) continue;
+        const c = cards[did];
+        const row = el("div", "zone-row");
+        row.appendChild(el("span", "", `${c.name} (Lv${c.level}) ×${cnt}`));
+        const minus = el("button", "btn", "-1");
+        minus.addEventListener("click", () => {
+          if (cnt <= 1) counts.delete(did);
+          else counts.set(did, cnt - 1);
+          renderAll();
+        });
+        row.appendChild(minus);
+        box.appendChild(row);
+      }
+    }
+
+    function renderPool() {
+      const ch = cards[Number(document.getElementById("chSel").value)];
+      const q = document.getElementById("filterInput").value.trim().toLowerCase();
+      const grid = document.getElementById("poolGrid");
+      grid.replaceChildren();
+
+      const eligible = cards.filter((c) => {
+        if (!["ライバー", "イベント", "ステージ"].includes(c.cardType)) return false;
+        if (!c.classes.some((cl) => ch.classes.includes(cl))) return false;
+        if (q && !`${c.cardNo} ${c.name} ${c.tags.join(" ")} ${c.text}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      for (const c of eligible) {
+        const box = el("div", "card-item");
+        box.appendChild(el("div", "", `${c.name} (${c.cardNo})`));
+        box.appendChild(el("div", "muted", `${c.cardType} Lv${c.level} P${c.power ?? "-"} ${c.tags.join(" ")}`));
+        if (c.limited || c.irisOne) {
+          box.appendChild(el("div", "err-text", [c.limited, c.irisOne ? "IRIS ONE" : ""].filter(Boolean).join(" / ")));
+        }
+        const cur = counts.get(c.defId) || 0;
+        const addBtn = el("button", "btn", `+追加 (現在 ${cur})`);
+        addBtn.addEventListener("click", () => {
+          const maxC = c.irisOne ? 1 : 4;
+          if (cur < maxC) counts.set(c.defId, cur + 1);
+          renderAll();
+        });
+        box.appendChild(addBtn);
+        grid.appendChild(box);
+      }
+    }
+
+    function renderAll() {
+      renderValidation();
+      renderDeckList();
+      renderPool();
+    }
+
+    async function boot() {
+      [cards, wasm] = await Promise.all([
+        fetch("./data/cards.json").then((r) => r.json()),
+        NijinanaWasm.load("./wasm/nijinana_wasm.wasm")
+      ]);
+      const chSel = document.getElementById("chSel");
+      cards.filter((c) => c.cardType === "チャンネル").forEach((c) => {
+        const opt = el("option", "", `${c.name} (${c.classes.join("/")}) [${c.cardNo}]`);
+        opt.value = String(c.defId);
+        chSel.appendChild(opt);
+      });
+      chSel.addEventListener("change", renderAll);
+      document.getElementById("filterInput").addEventListener("input", renderPool);
+      document.getElementById("clearBtn").addEventListener("click", () => {
+        counts.clear();
+        renderAll();
+      });
+      document.getElementById("saveBtn").addEventListener("click", () => {
+        const name = document.getElementById("deckName").value.trim() || "カスタムデッキ";
+        const chId = Number(document.getElementById("chSel").value);
+        const list = JSON.parse(localStorage.getItem("nijinana_custom_decks") || "[]");
+        list.push({ name, channelDefId: chId, cards: currentCardArray() });
+        localStorage.setItem("nijinana_custom_decks", JSON.stringify(list));
+        alert(`「${name}」を保存しました。対戦シミュレータで選択できます。`);
+      });
+      renderAll();
+    }
+    boot();
+  </script>
+</body>
+</html>

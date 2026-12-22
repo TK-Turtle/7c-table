@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>対戦シミュレータ | にじなな シミュレータ</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="rainbow-bar"></div>
+  <header>
+    <h1>にじなな 対戦シミュレータ（Rust/WASM）</h1>
+    <nav>
+      <a href="./index.html">ホーム</a>
+      <a href="./battle.html" class="active">対戦シミュレータ</a>
+      <a href="./deck.html">デッキビルダー</a>
+      <a href="./cards.html">全カード・公式Q&amp;A図鑑</a>
+    </nav>
+  </header>
+  <main>
+    <section class="panel zone-row">
+      <label>P1デッキ: <select id="p1Deck"></select></label>
+      <label>P2デッキ: <select id="p2Deck"></select></label>
+      <label>モード:
+        <select id="modeSel">
+          <option value="cpu">vs CPU（P2自動）</option>
+          <option value="hotseat">2人ホットシート</option>
+        </select>
+      </label>
+      <label>視点:
+        <select id="perspSel">
+          <option value="0">P1視点（ゼロリーク）</option>
+          <option value="1">P2視点（ゼロリーク）</option>
+          <option value="2">全公開（ホットシート）</option>
+        </select>
+      </label>
+      <label>Seed: <input id="seedInput" type="number" value="42" style="width:86px" /></label>
+      <button id="startBtn" class="btn primary">新規対戦開始</button>
+      <button id="undoBtn" class="btn">Undo</button>
+      <button id="aiStepBtn" class="btn">AI 1手実行</button>
+    </section>
+
+    <div class="board-layout">
+      <div>
+        <div id="p2Zone" class="player-zone"></div>
+        <div id="p1Zone" class="player-zone"></div>
+      </div>
+      <aside>
+        <div class="panel">
+          <div id="statusBar" style="font-weight:700;margin-bottom:6px">WASM読み込み中...</div>
+          <div id="promptBar" class="muted" style="margin-bottom:10px"></div>
+          <div id="actionsBox" class="action-list"></div>
+        </div>
+        <div class="panel">
+          <h3 style="margin:0 0 8px 0;font-size:0.95rem">対戦ログ</h3>
+          <div id="logBox" class="log-box"></div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <script type="module">
+    import { NijinanaWasm } from "./wasm_bridge.js";
+
+    let wasm = null;
+    let cards = [];
+    let decks = [];
+    const COLOR_NAMES = ["R", "O", "Y", "G", "B", "I", "V"];
+
+    function el(tag, cls, text) {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text !== undefined) n.textContent = text;
+      return n;
+    }
+
+    function colorBadges(mask) {
+      const wrap = el("span");
+      for (let i = 0; i < 7; i++) {
+        if (mask & (1 << i)) {
+          const c = COLOR_NAMES[i];
+          const b = el("span", `badge c-${c}`, c);
+          b.style.marginRight = "2px";
+          wrap.appendChild(b);
+        }
+      }
+      return wrap;
+    }
+
+    function loadCustomDecks() {
+      try {
+        const raw = localStorage.getItem("nijinana_custom_decks");
+        return raw ? JSON.parse(raw) : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function populateDeckSelectors() {
+      const allDecks = [
+        ...decks.map((d, idx) => ({ key: `preset:${idx}`, name: d.name, presetIdx: idx })),
+        ...loadCustomDecks().map((d, idx) => ({ key: `custom:${idx}`, name: `[カスタム] ${d.name}`, custom: d }))
+      ];
+      for (const selId of ["p1Deck", "p2Deck"]) {
+        const sel = document.getElementById(selId);
+        sel.replaceChildren();
+        for (const d of allDecks) {
+          const opt = el("option", "", d.name);
+          opt.value = d.key;
+          sel.appendChild(opt);
+        }
+      }
+      if (allDecks.length > 1) document.getElementById("p2Deck").selectedIndex = 1;
+    }
+
+    function resolveSelectedDeck(key) {
+      if (key.startsWith("preset:")) {
+        const idx = Number(key.split(":")[1]);
+        const d = decks[idx];
+        return { ch: d.channelDefId, cards: d.cards };
+      }
+      const idx = Number(key.split(":")[1]);
+      const custom = loadCustomDecks()[idx];
+      return { ch: custom.channelDefId, cards: custom.cards };
+    }
+
+    function renderPlayer(containerId, pIdx, state) {
+      const root = document.getElementById(containerId);
+      root.replaceChildren();
+      const pl = state.players[pIdx];
+      root.className = "player-zone" + (state.turnPlayer === pIdx ? " active-turn" : "");
+
+      const ch = cards[pl.channelDefId];
+      const hdr = el("div", "zone-row");
+      hdr.appendChild(el("strong", "", `P${pIdx + 1}: ${ch.name} (${ch.classes.join("/")})`));
+      hdr.appendChild(el("span", "badge", `にじエリア ${pl.nijiCount}/7`));
+      hdr.appendChild(el("span", "badge", `デッキ ${pl.deckCount}`));
+      hdr.appendChild(el("span", "badge", `手札 ${pl.handCount}`));
+      hdr.appendChild(el("span", "badge", `ログ ${pl.log.length}`));
+      hdr.appendChild(el("span", "badge", pl.hasSet ? (pl.setDefId !== null ? `セット: ${cards[pl.setDefId].name}` : "セット: 裏1枚") : "セット: なし"));
+      if (pl.stage) {
+        const stc = cards[pl.stage.defId];
+        hdr.appendChild(el("span", "badge", `ステージ: ${stc.name} (下${pl.stage.underCount})`));
+      }
+      root.appendChild(hdr);
+
+      // Color Line
+      const clRow = el("div", "color-slots");
+      pl.colorLine.forEach((sl, idx) => {
+        const cls = sl.color ? `color-chip c-${sl.color}` : "color-chip";
+        const chip = el("div", cls + (sl.inNiji ? " in-niji" : ""), sl.color ? sl.color : `${idx + 1}?`);
+        chip.title = sl.inNiji ? "にじエリア移動済" : (sl.faceUp ? `表向き(${sl.color})` : "裏向き");
+        clRow.appendChild(chip);
+      });
+      root.appendChild(clRow);
+
+      // Field (5 slots)
+      const fgrid = el("div", "field-grid");
+      for (let i = 0; i < 5; i++) {
+        const slot = el("div", "card-slot");
+        const fc = pl.field[i];
+        if (!fc) {
+          slot.appendChild(el("div", "muted", `フィールド ${i + 1}（空）`));
+        } else {
+          if (fc.rested) slot.classList.add("rested");
+          const c = cards[fc.defId];
+          const img = document.createElement("img");
+          img.src = c.thumbUrl;
+          img.alt = c.name;
+          img.loading = "lazy";
+          slot.appendChild(img);
+          slot.appendChild(el("div", "", `${c.name} (Lv${c.level})`));
+          slot.appendChild(el("div", "", `P: ${fc.power.toLocaleString()} [${fc.rested ? "ヨコ" : "タテ"}]`));
+          slot.appendChild(colorBadges(fc.colorMask));
+          const flags = [];
+          if (fc.frozen) flags.push("次タテ不可");
+          if (fc.cantCC) flags.push("CC不可");
+          if (fc.cantAtk) flags.push("攻撃不可");
+          if (fc.cantBlk) flags.push("ブロック不可");
+          if (fc.immuneOpp) flags.push("相手効果耐性");
+          if (flags.length) slot.appendChild(el("div", "err-text", flags.join(" / ")));
+        }
+        fgrid.appendChild(slot);
+      }
+      root.appendChild(fgrid);
+
+      // Hand
+      if (pl.hand) {
+        const hrow = el("div", "hand-row");
+        pl.hand.forEach((did) => {
+          const c = cards[did];
+          const hc = el("div", "hand-card");
+          const img = document.createElement("img");
+          img.src = c.thumbUrl;
+          img.alt = c.name;
+          img.loading = "lazy";
+          hc.appendChild(img);
+          hc.appendChild(el("div", "", `${c.name}`));
+          hc.appendChild(el("div", "muted", `${c.cardType} Lv${c.level ?? "-"} ${c.power ? "P" + c.power : ""}`));
+          hrow.appendChild(hc);
+        });
+        root.appendChild(hrow);
+      }
+    }
+
+    function render() {
+      const persp = Number(document.getElementById("perspSel").value);
+      const state = wasm.getState(persp);
+      const actions = wasm.getLegalActions();
+
+      document.getElementById("statusBar").textContent =
+        state.winner !== null
+          ? `決着: ${state.winReason}`
+          : `ターン ${state.turnNumber} | P${state.turnPlayer + 1}のターン | フェイズ: ${state.phase}`;
+      document.getElementById("promptBar").textContent = state.prompt;
+      document.getElementById("undoBtn").disabled = !state.canUndo;
+
+      renderPlayer("p2Zone", 1, state);
+      renderPlayer("p1Zone", 0, state);
+
+      const abox = document.getElementById("actionsBox");
+      abox.replaceChildren();
+      for (const a of actions) {
+        const b = el("button", "btn", a.label);
+        b.addEventListener("click", () => {
+          wasm.step(a.idx);
+          maybeAutoCpu();
+        });
+        abox.appendChild(b);
+      }
+
+      const lbox = document.getElementById("logBox");
+      lbox.replaceChildren();
+      for (const line of state.actionLog) {
+        lbox.appendChild(el("div", "", line));
+      }
+      lbox.scrollTop = lbox.scrollHeight;
+    }
+
+    function maybeAutoCpu() {
+      const mode = document.getElementById("modeSel").value;
+      if (mode === "cpu") {
+        let guard = 0;
+        while (guard++ < 30) {
+          const st = wasm.getState(2);
+          if (st.winner !== null || st.decisionPlayer !== 1) break;
+          if (!wasm.stepAi()) break;
+        }
+      }
+      render();
+    }
+
+    function startNewGame() {
+      const seed = Number(document.getElementById("seedInput").value) || 42;
+      const d1 = resolveSelectedDeck(document.getElementById("p1Deck").value);
+      const d2 = resolveSelectedDeck(document.getElementById("p2Deck").value);
+      const ok = wasm.initCustom(seed, d1.ch, d1.cards, d2.ch, d2.cards);
+      if (!ok) {
+        alert("デッキの初期化に失敗しました（公式構築ルール違反）。");
+        return;
+      }
+      maybeAutoCpu();
+    }
+
+    async function boot() {
+      const [cardsResp, decksResp, wasmInst] = await Promise.all([
+        fetch("./data/cards.json").then((r) => r.json()),
+        fetch("./data/decks.json").then((r) => r.json()),
+        NijinanaWasm.load("./wasm/nijinana_wasm.wasm")
+      ]);
+      cards = cardsResp;
+      decks = decksResp;
+      wasm = wasmInst;
+      populateDeckSelectors();
+      document.getElementById("startBtn").addEventListener("click", startNewGame);
+      document.getElementById("perspSel").addEventListener("change", render);
+      document.getElementById("undoBtn").addEventListener("click", () => {
+        wasm.undo();
+        render();
+      });
+      document.getElementById("aiStepBtn").addEventListener("click", () => {
+        wasm.stepAi();
+        render();
+      });
+      startNewGame();
+    }
+    boot().catch((e) => {
+      document.getElementById("statusBar").textContent = `初期化エラー: ${e.message}`;
+    });
+  </script>
+</body>
+</html>

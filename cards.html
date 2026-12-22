@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>全カード・公式Q&amp;A図鑑 | にじなな シミュレータ</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="rainbow-bar"></div>
+  <header>
+    <h1>にじなな 全204カード・公式Q&amp;A全38件 図鑑</h1>
+    <nav>
+      <a href="./index.html">ホーム</a>
+      <a href="./battle.html">対戦シミュレータ</a>
+      <a href="./deck.html">デッキビルダー</a>
+      <a href="./cards.html" class="active">全カード・公式Q&amp;A図鑑</a>
+    </nav>
+  </header>
+  <main>
+    <div class="panel zone-row">
+      <button id="tabCards" class="btn primary">カード一覧（204種）</button>
+      <button id="tabFaq" class="btn">公式Q&amp;A（38件）</button>
+    </div>
+
+    <section id="cardsView">
+      <div class="panel zone-row">
+        <input id="qInput" type="text" placeholder="カード名・番号・#タグ・効果検索" style="min-width:240px" />
+        <select id="typeSel">
+          <option value="">種別: すべて</option>
+          <option value="チャンネル">チャンネル</option>
+          <option value="ライバー">ライバー</option>
+          <option value="イベント">イベント</option>
+          <option value="ステージ">ステージ</option>
+          <option value="カラー">カラー</option>
+        </select>
+        <select id="classSel">
+          <option value="">クラス: すべて</option>
+          <option value="太陽">太陽</option>
+          <option value="月">月</option>
+          <option value="彗星">彗星</option>
+          <option value="星">星</option>
+        </select>
+        <select id="colorSel">
+          <option value="">色: すべて</option>
+          <option value="R">R</option><option value="O">O</option><option value="Y">Y</option>
+          <option value="G">G</option><option value="B">B</option><option value="I">I</option><option value="V">V</option>
+        </select>
+        <span id="cardCount" class="muted"></span>
+      </div>
+      <div id="cardGrid" class="card-grid"></div>
+    </section>
+
+    <section id="faqView" style="display:none">
+      <div class="panel zone-row">
+        <input id="faqInput" type="text" placeholder="Q&Aキーワード検索" style="min-width:240px" />
+        <span id="faqCount" class="muted"></span>
+      </div>
+      <div id="faqList"></div>
+    </section>
+  </main>
+
+  <script type="module">
+    let cards = [];
+    let faqs = [];
+
+    function el(tag, cls, text) {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text !== undefined) n.textContent = text;
+      return n;
+    }
+
+    function renderCards() {
+      const q = document.getElementById("qInput").value.trim().toLowerCase();
+      const ct = document.getElementById("typeSel").value;
+      const cl = document.getElementById("classSel").value;
+      const co = document.getElementById("colorSel").value;
+
+      const filtered = cards.filter((c) => {
+        if (ct && c.cardType !== ct) return false;
+        if (cl && !c.classes.includes(cl)) return false;
+        if (co && !c.colors.includes(co)) return false;
+        if (q) {
+          const hay = `${c.cardNo} ${c.name} ${c.tags.join(" ")} ${c.text} ${c.limited}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      document.getElementById("cardCount").textContent = `${filtered.length} / ${cards.length} 種表示`;
+      const grid = document.getElementById("cardGrid");
+      grid.replaceChildren();
+      for (const c of filtered) {
+        const box = el("div", "card-item");
+        const img = document.createElement("img");
+        img.src = c.thumbUrl;
+        img.alt = c.name || c.cardNo;
+        img.loading = "lazy";
+        box.appendChild(img);
+        box.appendChild(el("div", "", `${c.name || "カラーカード"} (${c.cardNo})`));
+        box.appendChild(el("div", "muted", `${c.cardType} | ${c.classes.join("/") || "-"} | Lv${c.level ?? "-"} | P${c.power ?? "-"}`));
+        if (c.colors.length) {
+          const row = el("div", "zone-row");
+          c.colors.forEach((col) => row.appendChild(el("span", `badge c-${col}`, col)));
+          box.appendChild(row);
+        }
+        if (c.tags.length) box.appendChild(el("div", "muted", c.tags.join(" ")));
+        if (c.limited || c.irisOne) {
+          box.appendChild(el("div", "err-text", [c.limited, c.irisOne ? "IRIS ONE" : ""].filter(Boolean).join(" / ")));
+        }
+        box.appendChild(el("div", "", c.text || "（効果なし）"));
+        grid.appendChild(box);
+      }
+    }
+
+    function renderFaqs() {
+      const q = document.getElementById("faqInput").value.trim().toLowerCase();
+      const filtered = faqs.filter((f) => {
+        if (!q) return true;
+        return `${f.qaId} ${f.categories.join(" ")} ${f.question} ${f.answer}`.toLowerCase().includes(q);
+      });
+      document.getElementById("faqCount").textContent = `${filtered.length} / ${faqs.length} 件表示`;
+      const list = document.getElementById("faqList");
+      list.replaceChildren();
+      for (const f of filtered) {
+        const p = el("div", "panel");
+        p.appendChild(el("div", "badge", `${f.qaId} | ${f.categories.join(", ")}`));
+        p.appendChild(el("h3", "", `Q. ${f.question}`));
+        p.appendChild(el("p", "", `A. ${f.answer}`));
+        list.appendChild(p);
+      }
+    }
+
+    async function boot() {
+      [cards, faqs] = await Promise.all([
+        fetch("./data/cards.json").then((r) => r.json()),
+        fetch("./data/faq.json").then((r) => r.json())
+      ]);
+      for (const id of ["qInput", "typeSel", "classSel", "colorSel"]) {
+        document.getElementById(id).addEventListener("input", renderCards);
+      }
+      document.getElementById("faqInput").addEventListener("input", renderFaqs);
+      document.getElementById("tabCards").addEventListener("click", () => {
+        document.getElementById("cardsView").style.display = "";
+        document.getElementById("faqView").style.display = "none";
+        document.getElementById("tabCards").classList.add("primary");
+        document.getElementById("tabFaq").classList.remove("primary");
+      });
+      document.getElementById("tabFaq").addEventListener("click", () => {
+        document.getElementById("cardsView").style.display = "none";
+        document.getElementById("faqView").style.display = "";
+        document.getElementById("tabFaq").classList.add("primary");
+        document.getElementById("tabCards").classList.remove("primary");
+      });
+      renderCards();
+      renderFaqs();
+    }
+    boot();
+  </script>
+</body>
+</html>
