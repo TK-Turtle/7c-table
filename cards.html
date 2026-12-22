@@ -3,36 +3,32 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>全カード・公式Q&amp;A図鑑 | にじなな シミュレータ</title>
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
+  <title>Catalog | 7C Sim</title>
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
   <div class="rainbow-bar"></div>
   <header>
-    <h1>にじなな 全204カード・公式Q&amp;A全38件 図鑑</h1>
+    <h1>7C Sim — Catalog</h1>
     <nav>
-      <a href="./index.html">ホーム</a>
-      <a href="./battle.html">対戦シミュレータ</a>
-      <a href="./deck.html">デッキビルダー</a>
-      <a href="./cards.html" class="active">全カード・公式Q&amp;A図鑑</a>
+      <a href="./index.html">Home</a>
+      <a href="./battle.html">Battle</a>
+      <a href="./deck.html">Deck</a>
+      <a href="./cards.html" class="active">Catalog</a>
     </nav>
   </header>
   <main>
     <div class="panel zone-row">
-      <button id="tabCards" class="btn primary">カード一覧（204種）</button>
-      <button id="tabFaq" class="btn">公式Q&amp;A（38件）</button>
+      <button id="tabCards" class="btn primary">Cards</button>
+      <button id="tabFaq" class="btn">FAQ</button>
     </div>
 
     <section id="cardsView">
       <div class="panel zone-row">
-        <input id="qInput" type="text" placeholder="カード名・番号・#タグ・効果検索" style="min-width:240px" />
+        <input id="qInput" type="text" placeholder="名前・番号・#タグ・テキスト検索" style="min-width:240px" />
         <select id="typeSel">
           <option value="">種別: すべて</option>
-          <option value="チャンネル">チャンネル</option>
-          <option value="ライバー">ライバー</option>
-          <option value="イベント">イベント</option>
-          <option value="ステージ">ステージ</option>
-          <option value="カラー">カラー</option>
         </select>
         <select id="classSel">
           <option value="">クラス: すべて</option>
@@ -53,7 +49,7 @@
 
     <section id="faqView" style="display:none">
       <div class="panel zone-row">
-        <input id="faqInput" type="text" placeholder="Q&Aキーワード検索" style="min-width:240px" />
+        <input id="faqInput" type="text" placeholder="Q&amp;A キーワード検索" style="min-width:240px" />
         <span id="faqCount" class="muted"></span>
       </div>
       <div id="faqList"></div>
@@ -88,7 +84,7 @@
         return true;
       });
 
-      document.getElementById("cardCount").textContent = `${filtered.length} / ${cards.length} 種表示`;
+      document.getElementById("cardCount").textContent = `${filtered.length} / ${cards.length} 件`;
       const grid = document.getElementById("cardGrid");
       grid.replaceChildren();
       for (const c of filtered) {
@@ -98,7 +94,7 @@
         img.alt = c.name || c.cardNo;
         img.loading = "lazy";
         box.appendChild(img);
-        box.appendChild(el("div", "", `${c.name || "カラーカード"} (${c.cardNo})`));
+        box.appendChild(el("div", "", `${c.name || "カラー"} (${c.cardNo})`));
         box.appendChild(el("div", "muted", `${c.cardType} | ${c.classes.join("/") || "-"} | Lv${c.level ?? "-"} | P${c.power ?? "-"}`));
         if (c.colors.length) {
           const row = el("div", "zone-row");
@@ -109,7 +105,7 @@
         if (c.limited || c.irisOne) {
           box.appendChild(el("div", "err-text", [c.limited, c.irisOne ? "IRIS ONE" : ""].filter(Boolean).join(" / ")));
         }
-        box.appendChild(el("div", "", c.text || "（効果なし）"));
+        box.appendChild(el("div", "card-text-pre", c.text || "（効果テキストなし）"));
         grid.appendChild(box);
       }
     }
@@ -120,14 +116,14 @@
         if (!q) return true;
         return `${f.qaId} ${f.categories.join(" ")} ${f.question} ${f.answer}`.toLowerCase().includes(q);
       });
-      document.getElementById("faqCount").textContent = `${filtered.length} / ${faqs.length} 件表示`;
+      document.getElementById("faqCount").textContent = `${filtered.length} / ${faqs.length} 件`;
       const list = document.getElementById("faqList");
       list.replaceChildren();
       for (const f of filtered) {
         const p = el("div", "panel");
         p.appendChild(el("div", "badge", `${f.qaId} | ${f.categories.join(", ")}`));
         p.appendChild(el("h3", "", `Q. ${f.question}`));
-        p.appendChild(el("p", "", `A. ${f.answer}`));
+        p.appendChild(el("p", "card-text-pre", `A. ${f.answer}`));
         list.appendChild(p);
       }
     }
@@ -137,6 +133,13 @@
         fetch("./data/cards.json").then((r) => r.json()),
         fetch("./data/faq.json").then((r) => r.json())
       ]);
+      const typeSel = document.getElementById("typeSel");
+      const types = [...new Set(cards.map((c) => c.cardType))];
+      for (const t of types) {
+        const opt = el("option", "", t);
+        opt.value = t;
+        typeSel.appendChild(opt);
+      }
       for (const id of ["qInput", "typeSel", "classSel", "colorSel"]) {
         document.getElementById(id).addEventListener("input", renderCards);
       }

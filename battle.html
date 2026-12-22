@@ -3,41 +3,42 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>対戦シミュレータ | にじなな シミュレータ</title>
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
+  <title>Battle | 7C Sim</title>
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
   <div class="rainbow-bar"></div>
   <header>
-    <h1>にじなな 対戦シミュレータ（Rust/WASM）</h1>
+    <h1>7C Sim — Battle</h1>
     <nav>
-      <a href="./index.html">ホーム</a>
-      <a href="./battle.html" class="active">対戦シミュレータ</a>
-      <a href="./deck.html">デッキビルダー</a>
-      <a href="./cards.html">全カード・公式Q&amp;A図鑑</a>
+      <a href="./index.html">Home</a>
+      <a href="./battle.html" class="active">Battle</a>
+      <a href="./deck.html">Deck</a>
+      <a href="./cards.html">Catalog</a>
     </nav>
   </header>
   <main>
     <section class="panel zone-row">
-      <label>P1デッキ: <select id="p1Deck"></select></label>
-      <label>P2デッキ: <select id="p2Deck"></select></label>
-      <label>モード:
+      <label>P1: <select id="p1Deck"></select></label>
+      <label>P2: <select id="p2Deck"></select></label>
+      <label>Mode:
         <select id="modeSel">
-          <option value="cpu">vs CPU（P2自動）</option>
-          <option value="hotseat">2人ホットシート</option>
+          <option value="cpu">vs CPU (P2 Auto)</option>
+          <option value="hotseat">2P Local</option>
         </select>
       </label>
-      <label>視点:
+      <label>View:
         <select id="perspSel">
-          <option value="0">P1視点（ゼロリーク）</option>
-          <option value="1">P2視点（ゼロリーク）</option>
-          <option value="2">全公開（ホットシート）</option>
+          <option value="0">P1 視点</option>
+          <option value="1">P2 視点</option>
+          <option value="2">全公開</option>
         </select>
       </label>
-      <label>Seed: <input id="seedInput" type="number" value="42" style="width:86px" /></label>
-      <button id="startBtn" class="btn primary">新規対戦開始</button>
+      <label>Seed: <input id="seedInput" type="number" value="42" style="width:82px" /></label>
+      <button id="startBtn" class="btn primary">新規対戦</button>
       <button id="undoBtn" class="btn">Undo</button>
-      <button id="aiStepBtn" class="btn">AI 1手実行</button>
+      <button id="aiStepBtn" class="btn">AI 1手</button>
     </section>
 
     <div class="board-layout">
@@ -45,19 +46,45 @@
         <div id="p2Zone" class="player-zone"></div>
         <div id="p1Zone" class="player-zone"></div>
       </div>
+
       <aside>
         <div class="panel">
-          <div id="statusBar" style="font-weight:700;margin-bottom:6px">WASM読み込み中...</div>
-          <div id="promptBar" class="muted" style="margin-bottom:10px"></div>
+          <div id="statusBar" style="font-weight:700;margin-bottom:4px">読み込み中...</div>
+          <div id="promptBar" class="muted" style="margin-bottom:8px;font-size:0.84rem"></div>
+          <div class="muted" style="font-size:0.75rem;margin-bottom:6px">
+            緑枠＝直接クリック操作可 / 黄枠＝対象選択 / ホバーまたは ⓘ でテキスト表示
+          </div>
           <div id="actionsBox" class="action-list"></div>
+          <div id="visualChoices" class="visual-choices"></div>
         </div>
+
         <div class="panel">
-          <h3 style="margin:0 0 8px 0;font-size:0.95rem">対戦ログ</h3>
+          <div class="zone-row" style="justify-content:space-between;margin-bottom:6px">
+            <strong style="font-size:0.9rem">カードテキスト確認</strong>
+            <span class="muted" style="font-size:0.74rem">ホバー / ⓘ タップ</span>
+          </div>
+          <div id="inspectorBox">
+            <div class="muted" style="font-size:0.82rem">任意のカードにカーソルを合わせるか、ⓘ を押すと効果テキストが表示されます。</div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3 style="margin:0 0 6px 0;font-size:0.88rem">ログ</h3>
           <div id="logBox" class="log-box"></div>
         </div>
       </aside>
     </div>
   </main>
+
+  <div id="detailModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="modal-head">
+        <strong id="modalTitle">詳細</strong>
+        <button id="modalCloseBtn" class="btn">閉じる</button>
+      </div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
 
   <script type="module">
     import { NijinanaWasm } from "./wasm_bridge.js";
@@ -65,6 +92,8 @@
     let wasm = null;
     let cards = [];
     let decks = [];
+    let inspectedDefId = null;
+    let inspectedFieldCard = null;
     const COLOR_NAMES = ["R", "O", "Y", "G", "B", "I", "V"];
 
     function el(tag, cls, text) {
@@ -87,6 +116,119 @@
       return wrap;
     }
 
+    function buildCardDetailContent(defId, fieldCard = null, large = false) {
+      const c = cards[defId];
+      const frag = document.createDocumentFragment();
+      if (!c) return frag;
+
+      const top = el("div", "inspector-box");
+      const img = document.createElement("img");
+      img.src = large ? (c.imageUrl || c.thumbUrl) : c.thumbUrl;
+      img.alt = c.name || c.cardNo;
+      if (large) img.className = "modal-img";
+      top.appendChild(img);
+
+      const meta = el("div");
+      meta.appendChild(el("div", "", `${c.name || "カラー"} (${c.cardNo})`));
+      const baseP = c.power !== null && c.power !== undefined ? c.power.toLocaleString() : "-";
+      const curP = fieldCard ? ` → 現在P: ${fieldCard.power.toLocaleString()}` : "";
+      meta.appendChild(el("div", "muted", `${c.cardType} | ${c.classes.join("/") || "-"} | Lv${c.level ?? "-"} | P${baseP}${curP}`));
+      if (c.colors && c.colors.length) {
+        const crow = el("div", "zone-row");
+        crow.style.marginTop = "4px";
+        c.colors.forEach((col) => crow.appendChild(el("span", `badge c-${col}`, col)));
+        meta.appendChild(crow);
+      }
+      if (c.tags && c.tags.length) {
+        meta.appendChild(el("div", "muted", c.tags.join(" ")));
+      }
+      if (c.limited || c.irisOne) {
+        meta.appendChild(el("div", "err-text", [c.limited, c.irisOne ? "IRIS ONE" : ""].filter(Boolean).join(" / ")));
+      }
+      if (fieldCard) {
+        const flags = [];
+        flags.push(fieldCard.rested ? "ヨコ" : "タテ");
+        if (fieldCard.frozen) flags.push("次タテ不可");
+        if (fieldCard.cantCC) flags.push("CC不可");
+        if (fieldCard.cantAtk) flags.push("攻撃不可");
+        if (fieldCard.cantBlk) flags.push("ブロック不可");
+        if (fieldCard.immuneOpp) flags.push("相手効果耐性");
+        if (fieldCard.underCount > 0) flags.push(`下カード ${fieldCard.underCount}`);
+        meta.appendChild(el("div", "badge", flags.join(" / ")));
+      }
+      top.appendChild(meta);
+      frag.appendChild(top);
+
+      frag.appendChild(el("div", "inspector-text", c.text || "（効果テキストなし）"));
+      return frag;
+    }
+
+    function updateInspector(defId, fieldCard = null) {
+      inspectedDefId = defId;
+      inspectedFieldCard = fieldCard;
+      const box = document.getElementById("inspectorBox");
+      box.replaceChildren();
+      box.appendChild(buildCardDetailContent(defId, fieldCard, false));
+    }
+
+    function openCardModal(defId, fieldCard = null) {
+      const c = cards[defId];
+      if (!c) return;
+      updateInspector(defId, fieldCard);
+      document.getElementById("modalTitle").textContent = `${c.name || c.cardNo} [${c.cardNo}]`;
+      const body = document.getElementById("modalBody");
+      body.replaceChildren();
+      body.appendChild(buildCardDetailContent(defId, fieldCard, true));
+      document.getElementById("detailModal").classList.add("open");
+    }
+
+    function openLogModal(pIdx, logDefIds) {
+      document.getElementById("modalTitle").textContent = `P${pIdx + 1} ログ一覧（${logDefIds.length}枚）`;
+      const body = document.getElementById("modalBody");
+      body.replaceChildren();
+      if (!logDefIds.length) {
+        body.appendChild(el("div", "muted", "ログにカードはありません。"));
+      } else {
+        const wrap = el("div", "hand-row");
+        for (let i = logDefIds.length - 1; i >= 0; i--) {
+          const did = logDefIds[i];
+          const c = cards[did];
+          const cardEl = el("div", "hand-card");
+          const img = document.createElement("img");
+          img.src = c.thumbUrl;
+          img.alt = c.name;
+          cardEl.appendChild(img);
+          cardEl.appendChild(el("div", "", c.name));
+          cardEl.appendChild(el("div", "muted", `Lv${c.level ?? "-"} P${c.power ?? "-"}`));
+          cardEl.addEventListener("mouseenter", () => updateInspector(did));
+          cardEl.addEventListener("click", () => openCardModal(did));
+          wrap.appendChild(cardEl);
+        }
+        body.appendChild(wrap);
+      }
+      document.getElementById("detailModal").classList.add("open");
+    }
+
+    function closeModal() {
+      document.getElementById("detailModal").classList.remove("open");
+    }
+
+    function makeInfoBtn(defId, fieldCard = null) {
+      const b = el("button", "info-btn", "i");
+      b.type = "button";
+      b.title = "効果テキストを表示";
+      b.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        openCardModal(defId, fieldCard);
+      });
+      return b;
+    }
+
+    function doStep(actionIdx) {
+      wasm.step(actionIdx);
+      maybeAutoCpu();
+    }
+
     function loadCustomDecks() {
       try {
         const raw = localStorage.getItem("nijinana_custom_decks");
@@ -98,8 +240,8 @@
 
     function populateDeckSelectors() {
       const allDecks = [
-        ...decks.map((d, idx) => ({ key: `preset:${idx}`, name: d.name, presetIdx: idx })),
-        ...loadCustomDecks().map((d, idx) => ({ key: `custom:${idx}`, name: `[カスタム] ${d.name}`, custom: d }))
+        ...decks.map((d, idx) => ({ key: `preset:${idx}`, name: d.name })),
+        ...loadCustomDecks().map((d, idx) => ({ key: `custom:${idx}`, name: `[Custom] ${d.name}` }))
       ];
       for (const selId of ["p1Deck", "p2Deck"]) {
         const sel = document.getElementById(selId);
@@ -115,16 +257,103 @@
 
     function resolveSelectedDeck(key) {
       if (key.startsWith("preset:")) {
-        const idx = Number(key.split(":")[1]);
-        const d = decks[idx];
+        const d = decks[Number(key.split(":")[1])];
         return { ch: d.channelDefId, cards: d.cards };
       }
-      const idx = Number(key.split(":")[1]);
-      const custom = loadCustomDecks()[idx];
+      const custom = loadCustomDecks()[Number(key.split(":")[1])];
       return { ch: custom.channelDefId, cards: custom.cards };
     }
 
-    function renderPlayer(containerId, pIdx, state) {
+    function buildActionIndex(actions) {
+      const map = {
+        hand: new Map(),      // `${player}:${handIdx}` -> Action[]
+        field: new Map(),     // `${targetOwner}:${uid}` -> Action[]
+        color: new Map(),     // `${colorOwner}:${colorSlot}` -> Action
+        playSet: new Map(),   // player -> Action
+        channel: new Map(),   // player -> Action
+        stage: new Map(),     // player -> Action
+        visualCards: [],      // selectRevealed / selectLog / selectTrigger
+        general: []           // non-card actions (phase, yes/no, mulligan, decline, color declare)
+      };
+
+      for (const a of actions) {
+        switch (a.kind) {
+          case "playHand":
+          case "setHand":
+          case "payCostHand":
+          case "replaceHand":
+          case "selectHand": {
+            const k = `${a.player}:${a.handIdx}`;
+            if (!map.hand.has(k)) map.hand.set(k, []);
+            map.hand.get(k).push(a);
+            break;
+          }
+          case "liverMain":
+          case "attack":
+          case "colorCall":
+          case "payCostField":
+          case "discardField":
+          case "attackTarget":
+          case "blocker":
+          case "cancel":
+          case "selectField": {
+            const k = `${a.targetOwner}:${a.uid}`;
+            if (!map.field.has(k)) map.field.set(k, []);
+            map.field.get(k).push(a);
+            break;
+          }
+          case "colorSlot": {
+            map.color.set(`${a.colorOwner}:${a.colorSlot}`, a);
+            break;
+          }
+          case "playSet": {
+            map.playSet.set(a.player, a);
+            break;
+          }
+          case "channelMain": {
+            map.channel.set(a.player, a);
+            break;
+          }
+          case "stageMain": {
+            map.stage.set(a.player, a);
+            break;
+          }
+          case "selectRevealed":
+          case "selectLog":
+          case "selectTrigger": {
+            map.visualCards.push(a);
+            break;
+          }
+          default: {
+            map.general.push(a);
+            break;
+          }
+        }
+      }
+      return map;
+    }
+
+    function shortKindTag(a) {
+      switch (a.kind) {
+        case "playHand": return "クリックで使用";
+        case "setHand": return "クリックでセット";
+        case "payCostHand": return "コストで捨てる";
+        case "replaceHand": return "置換コスト";
+        case "selectHand": return "クリックで選択";
+        case "liverMain": return "⚡ 起動";
+        case "attack": return "⚔ 攻撃";
+        case "colorCall": return "🌈 コール";
+        case "payCostField": return `コスト(${a.costVal})`;
+        case "discardField": return "上限ログ送り";
+        case "attackTarget": return "🎯 攻撃対象";
+        case "blocker": return "🛡 ブロック";
+        case "cancel": return "中止発動";
+        case "selectField": return "クリックで選択";
+        default: return a.label;
+      }
+    }
+
+    function renderPlayer(containerId, pIdx, state, actMap) {
       const root = document.getElementById(containerId);
       root.replaceChildren();
       const pl = state.players[pIdx];
@@ -132,38 +361,104 @@
 
       const ch = cards[pl.channelDefId];
       const hdr = el("div", "zone-row");
-      hdr.appendChild(el("strong", "", `P${pIdx + 1}: ${ch.name} (${ch.classes.join("/")})`));
-      hdr.appendChild(el("span", "badge", `にじエリア ${pl.nijiCount}/7`));
-      hdr.appendChild(el("span", "badge", `デッキ ${pl.deckCount}`));
+
+      // Channel badge (clickable for Main ability or text inspect)
+      const chAct = actMap.channel.get(pIdx);
+      const chBtn = el("button", "badge badge-btn" + (chAct ? " playable" : ""), `P${pIdx + 1} CH: ${ch.name} (${ch.classes.join("/")})` + (chAct ? " [⚡起動可]" : ""));
+      chBtn.type = "button";
+      chBtn.addEventListener("mouseenter", () => updateInspector(pl.channelDefId));
+      chBtn.addEventListener("click", () => {
+        if (chAct) doStep(chAct.idx);
+        else openCardModal(pl.channelDefId);
+      });
+      hdr.appendChild(chBtn);
+
+      const chInfo = el("button", "badge badge-btn", "CHテキスト");
+      chInfo.type = "button";
+      chInfo.addEventListener("click", () => openCardModal(pl.channelDefId));
+      hdr.appendChild(chInfo);
+
+      hdr.appendChild(el("span", "badge", `虹 ${pl.nijiCount}/7`));
+      hdr.appendChild(el("span", "badge", `山札 ${pl.deckCount}`));
       hdr.appendChild(el("span", "badge", `手札 ${pl.handCount}`));
-      hdr.appendChild(el("span", "badge", `ログ ${pl.log.length}`));
-      hdr.appendChild(el("span", "badge", pl.hasSet ? (pl.setDefId !== null ? `セット: ${cards[pl.setDefId].name}` : "セット: 裏1枚") : "セット: なし"));
+
+      // Log viewer badge
+      const logBtn = el("button", "badge badge-btn", `ログ ${pl.log.length} ▾`);
+      logBtn.type = "button";
+      logBtn.title = "クリックでログ一覧・テキスト表示";
+      logBtn.addEventListener("click", () => openLogModal(pIdx, pl.log));
+      hdr.appendChild(logBtn);
+
+      // Set area badge (direct play or inspect)
+      const setAct = actMap.playSet.get(pIdx);
+      const setLabel = pl.hasSet
+        ? (pl.setDefId !== null ? `セット: ${cards[pl.setDefId].name}` : "セット: 裏1枚")
+        : "セット: なし";
+      const setBtn = el("button", "badge badge-btn" + (setAct ? " playable" : ""), setLabel + (setAct ? " [使用可]" : ""));
+      setBtn.type = "button";
+      if (pl.setDefId !== null) {
+        setBtn.addEventListener("mouseenter", () => updateInspector(pl.setDefId));
+      }
+      setBtn.addEventListener("click", () => {
+        if (setAct) doStep(setAct.idx);
+        else if (pl.setDefId !== null) openCardModal(pl.setDefId);
+      });
+      hdr.appendChild(setBtn);
+
+      // Stage badge (direct activate or inspect)
       if (pl.stage) {
         const stc = cards[pl.stage.defId];
-        hdr.appendChild(el("span", "badge", `ステージ: ${stc.name} (下${pl.stage.underCount})`));
+        const stAct = actMap.stage.get(pIdx);
+        const stBtn = el("button", "badge badge-btn" + (stAct ? " playable" : ""), `ステージ: ${stc.name} (下${pl.stage.underCount})` + (stAct ? " [⚡起動可]" : ""));
+        stBtn.type = "button";
+        stBtn.addEventListener("mouseenter", () => updateInspector(pl.stage.defId));
+        stBtn.addEventListener("click", () => {
+          if (stAct) doStep(stAct.idx);
+          else openCardModal(pl.stage.defId);
+        });
+        hdr.appendChild(stBtn);
       }
       root.appendChild(hdr);
 
-      // Color Line
+      // Color Line (direct click during Color Call / reveal)
       const clRow = el("div", "color-slots");
       pl.colorLine.forEach((sl, idx) => {
-        const cls = sl.color ? `color-chip c-${sl.color}` : "color-chip";
-        const chip = el("div", cls + (sl.inNiji ? " in-niji" : ""), sl.color ? sl.color : `${idx + 1}?`);
-        chip.title = sl.inNiji ? "にじエリア移動済" : (sl.faceUp ? `表向き(${sl.color})` : "裏向き");
+        const colAct = actMap.color.get(`${pIdx}:${idx}`);
+        const baseCls = sl.color ? `color-chip c-${sl.color}` : "color-chip";
+        const chip = el(
+          "button",
+          baseCls + (sl.inNiji ? " in-niji" : "") + (colAct ? " targetable" : ""),
+          sl.color ? sl.color : `${idx + 1}?`
+        );
+        chip.type = "button";
+        chip.title = colAct ? colAct.label : (sl.inNiji ? "虹エリア済" : (sl.faceUp ? `表(${sl.color})` : "裏"));
+        if (colAct) {
+          chip.addEventListener("click", () => doStep(colAct.idx));
+        }
         clRow.appendChild(chip);
       });
       root.appendChild(clRow);
 
-      // Field (5 slots)
+      // Field (5 slots) — Direct click & inline action buttons
       const fgrid = el("div", "field-grid");
       for (let i = 0; i < 5; i++) {
         const slot = el("div", "card-slot");
         const fc = pl.field[i];
         if (!fc) {
-          slot.appendChild(el("div", "muted", `フィールド ${i + 1}（空）`));
+          slot.appendChild(el("div", "muted", `場 ${i + 1}（空）`));
         } else {
           if (fc.rested) slot.classList.add("rested");
           const c = cards[fc.defId];
+          const fActs = actMap.field.get(`${pIdx}:${fc.uid}`) || [];
+          const isTarget = fActs.some((a) => ["attackTarget", "selectField", "discardField", "payCostField"].includes(a.kind));
+
+          if (fActs.length > 0) {
+            slot.classList.add(isTarget ? "targetable" : "playable");
+          }
+
+          slot.appendChild(makeInfoBtn(fc.defId, fc));
+          slot.addEventListener("mouseenter", () => updateInspector(fc.defId, fc));
+
           const img = document.createElement("img");
           img.src = c.thumbUrl;
           img.alt = c.name;
@@ -172,31 +467,82 @@
           slot.appendChild(el("div", "", `${c.name} (Lv${c.level})`));
           slot.appendChild(el("div", "", `P: ${fc.power.toLocaleString()} [${fc.rested ? "ヨコ" : "タテ"}]`));
           slot.appendChild(colorBadges(fc.colorMask));
+
           const flags = [];
           if (fc.frozen) flags.push("次タテ不可");
           if (fc.cantCC) flags.push("CC不可");
           if (fc.cantAtk) flags.push("攻撃不可");
           if (fc.cantBlk) flags.push("ブロック不可");
-          if (fc.immuneOpp) flags.push("相手効果耐性");
+          if (fc.immuneOpp) flags.push("効果耐性");
+          if (fc.underCount > 0) flags.push(`下${fc.underCount}`);
           if (flags.length) slot.appendChild(el("div", "err-text", flags.join(" / ")));
+
+          if (fActs.length === 1) {
+            slot.appendChild(el("div", "action-tag", shortKindTag(fActs[0])));
+            slot.addEventListener("click", () => doStep(fActs[0].idx));
+          } else if (fActs.length >= 2) {
+            const arow = el("div", "card-act-row");
+            for (const a of fActs) {
+              const cls = a.kind === "attack" ? "mini-btn atk" : (a.kind === "colorCall" ? "mini-btn cc" : "mini-btn");
+              const mb = el("button", cls, shortKindTag(a));
+              mb.type = "button";
+              mb.addEventListener("click", (ev) => {
+                ev.stopPropagation();
+                doStep(a.idx);
+              });
+              arow.appendChild(mb);
+            }
+            slot.appendChild(arow);
+            slot.addEventListener("click", () => openCardModal(fc.defId, fc));
+          } else {
+            slot.style.cursor = "pointer";
+            slot.addEventListener("click", () => openCardModal(fc.defId, fc));
+          }
         }
         fgrid.appendChild(slot);
       }
       root.appendChild(fgrid);
 
-      // Hand
+      // Hand — Direct click to play / set / pay cost / select
       if (pl.hand) {
         const hrow = el("div", "hand-row");
-        pl.hand.forEach((did) => {
+        pl.hand.forEach((did, hIdx) => {
           const c = cards[did];
+          const hActs = actMap.hand.get(`${pIdx}:${hIdx}`) || [];
           const hc = el("div", "hand-card");
+          if (hActs.length > 0) {
+            const isCost = hActs.some((a) => ["payCostHand", "replaceHand", "selectHand"].includes(a.kind));
+            hc.classList.add(isCost ? "targetable" : "playable");
+          }
+          hc.appendChild(makeInfoBtn(did));
+          hc.addEventListener("mouseenter", () => updateInspector(did));
+
           const img = document.createElement("img");
           img.src = c.thumbUrl;
           img.alt = c.name;
           img.loading = "lazy";
           hc.appendChild(img);
-          hc.appendChild(el("div", "", `${c.name}`));
+          hc.appendChild(el("div", "", c.name));
           hc.appendChild(el("div", "muted", `${c.cardType} Lv${c.level ?? "-"} ${c.power ? "P" + c.power : ""}`));
+
+          if (hActs.length === 1) {
+            hc.appendChild(el("div", "action-tag", shortKindTag(hActs[0])));
+            hc.addEventListener("click", () => doStep(hActs[0].idx));
+          } else if (hActs.length >= 2) {
+            const arow = el("div", "card-act-row");
+            for (const a of hActs) {
+              const mb = el("button", "mini-btn", shortKindTag(a));
+              mb.type = "button";
+              mb.addEventListener("click", (ev) => {
+                ev.stopPropagation();
+                doStep(a.idx);
+              });
+              arow.appendChild(mb);
+            }
+            hc.appendChild(arow);
+          } else {
+            hc.addEventListener("click", () => openCardModal(did));
+          }
           hrow.appendChild(hc);
         });
         root.appendChild(hrow);
@@ -207,26 +553,50 @@
       const persp = Number(document.getElementById("perspSel").value);
       const state = wasm.getState(persp);
       const actions = wasm.getLegalActions();
+      const actMap = buildActionIndex(actions);
 
       document.getElementById("statusBar").textContent =
         state.winner !== null
           ? `決着: ${state.winReason}`
-          : `ターン ${state.turnNumber} | P${state.turnPlayer + 1}のターン | フェイズ: ${state.phase}`;
+          : `Turn ${state.turnNumber} | P${state.turnPlayer + 1} | ${state.phase}`;
       document.getElementById("promptBar").textContent = state.prompt;
       document.getElementById("undoBtn").disabled = !state.canUndo;
 
-      renderPlayer("p2Zone", 1, state);
-      renderPlayer("p1Zone", 0, state);
+      renderPlayer("p2Zone", 1, state, actMap);
+      renderPlayer("p1Zone", 0, state, actMap);
 
+      // General non-card actions (phase advance, mulligan, yes/no, decline, declare color)
       const abox = document.getElementById("actionsBox");
       abox.replaceChildren();
-      for (const a of actions) {
-        const b = el("button", "btn", a.label);
-        b.addEventListener("click", () => {
-          wasm.step(a.idx);
-          maybeAutoCpu();
-        });
+      for (const a of actMap.general) {
+        const isPrimary = ["endMain", "endAction", "skipSet", "mulliganKeep", "yes"].includes(a.kind);
+        const b = el("button", "btn" + (isPrimary ? " primary" : ""), a.label);
+        b.addEventListener("click", () => doStep(a.idx));
         abox.appendChild(b);
+      }
+
+      // Visual clickable cards for top-deck reveal / log pick / trigger order
+      const vBox = document.getElementById("visualChoices");
+      vBox.replaceChildren();
+      for (const a of actMap.visualCards) {
+        const c = cards[a.defId];
+        if (!c) {
+          const b = el("button", "btn", a.label);
+          b.addEventListener("click", () => doStep(a.idx));
+          vBox.appendChild(b);
+          continue;
+        }
+        const vc = el("div", "hand-card playable");
+        vc.appendChild(makeInfoBtn(a.defId));
+        vc.addEventListener("mouseenter", () => updateInspector(a.defId));
+        const img = document.createElement("img");
+        img.src = c.thumbUrl;
+        img.alt = c.name;
+        vc.appendChild(img);
+        vc.appendChild(el("div", "", c.name));
+        vc.appendChild(el("div", "action-tag", a.kind === "selectTrigger" ? "誘発解決" : "クリックで選択"));
+        vc.addEventListener("click", () => doStep(a.idx));
+        vBox.appendChild(vc);
       }
 
       const lbox = document.getElementById("logBox");
@@ -256,7 +626,7 @@
       const d2 = resolveSelectedDeck(document.getElementById("p2Deck").value);
       const ok = wasm.initCustom(seed, d1.ch, d1.cards, d2.ch, d2.cards);
       if (!ok) {
-        alert("デッキの初期化に失敗しました（公式構築ルール違反）。");
+        alert("デッキの初期化に失敗しました（構築ルール違反）。");
         return;
       }
       maybeAutoCpu();
@@ -281,6 +651,13 @@
       document.getElementById("aiStepBtn").addEventListener("click", () => {
         wasm.stepAi();
         render();
+      });
+      document.getElementById("modalCloseBtn").addEventListener("click", closeModal);
+      document.getElementById("detailModal").addEventListener("click", (ev) => {
+        if (ev.target.id === "detailModal") closeModal();
+      });
+      document.addEventListener("keydown", (ev) => {
+        if (ev.key === "Escape") closeModal();
       });
       startNewGame();
     }

@@ -3,25 +3,27 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>デッキビルダー | にじなな シミュレータ</title>
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
+  <title>Deck | 7C Sim</title>
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
   <div class="rainbow-bar"></div>
   <header>
-    <h1>にじなな デッキビルダー（WASM公式構築ルール検証）</h1>
+    <h1>7C Sim — Deck</h1>
     <nav>
-      <a href="./index.html">ホーム</a>
-      <a href="./battle.html">対戦シミュレータ</a>
-      <a href="./deck.html" class="active">デッキビルダー</a>
-      <a href="./cards.html">全カード・公式Q&amp;A図鑑</a>
+      <a href="./index.html">Home</a>
+      <a href="./battle.html">Battle</a>
+      <a href="./deck.html" class="active">Deck</a>
+      <a href="./cards.html">Catalog</a>
     </nav>
   </header>
   <main>
     <section class="panel zone-row">
-      <label>デッキ名: <input id="deckName" type="text" value="マイデッキ1" /></label>
-      <label>チャンネル: <select id="chSel"></select></label>
-      <button id="saveBtn" class="btn primary">ローカル保存（対戦で使用可）</button>
+      <label>デッキ名: <input id="deckName" type="text" value="My Deck 1" /></label>
+      <label>CH: <select id="chSel"></select></label>
+      <button id="chInfoBtn" class="btn">CHテキスト</button>
+      <button id="saveBtn" class="btn primary">ローカル保存</button>
       <button id="clearBtn" class="btn">クリア</button>
       <span id="deckStats" class="badge">0 / 50 枚</span>
     </section>
@@ -31,8 +33,8 @@
     <div class="board-layout">
       <section>
         <div class="panel zone-row">
-          <input id="filterInput" type="text" placeholder="候補カード検索" style="min-width:220px" />
-          <span class="muted">チャンネルとクラス一致するカードのみ表示</span>
+          <input id="filterInput" type="text" placeholder="候補カード検索（名前・番号・#タグ・テキスト）" style="min-width:260px" />
+          <span class="muted">カードをクリックまたは ⓘ で効果テキスト表示</span>
         </div>
         <div id="poolGrid" class="card-grid"></div>
       </section>
@@ -42,6 +44,16 @@
       </aside>
     </div>
   </main>
+
+  <div id="detailModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="modal-head">
+        <strong id="modalTitle">詳細</strong>
+        <button id="modalCloseBtn" class="btn">閉じる</button>
+      </div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
 
   <script type="module">
     import { NijinanaWasm } from "./wasm_bridge.js";
@@ -55,6 +67,35 @@
       if (cls) n.className = cls;
       if (text !== undefined) n.textContent = text;
       return n;
+    }
+
+    function openCardModal(defId) {
+      const c = cards[defId];
+      if (!c) return;
+      document.getElementById("modalTitle").textContent = `${c.name || c.cardNo} [${c.cardNo}]`;
+      const body = document.getElementById("modalBody");
+      body.replaceChildren();
+      const top = el("div", "inspector-box");
+      const img = document.createElement("img");
+      img.src = c.imageUrl || c.thumbUrl;
+      img.alt = c.name || c.cardNo;
+      img.className = "modal-img";
+      top.appendChild(img);
+      const meta = el("div");
+      meta.appendChild(el("div", "", `${c.name || "カラー"} (${c.cardNo})`));
+      meta.appendChild(el("div", "muted", `${c.cardType} | ${c.classes.join("/") || "-"} | Lv${c.level ?? "-"} | P${c.power ?? "-"}`));
+      if (c.tags && c.tags.length) meta.appendChild(el("div", "muted", c.tags.join(" ")));
+      if (c.limited || c.irisOne) {
+        meta.appendChild(el("div", "err-text", [c.limited, c.irisOne ? "IRIS ONE" : ""].filter(Boolean).join(" / ")));
+      }
+      top.appendChild(meta);
+      body.appendChild(top);
+      body.appendChild(el("div", "inspector-text", c.text || "（効果テキストなし）"));
+      document.getElementById("detailModal").classList.add("open");
+    }
+
+    function closeModal() {
+      document.getElementById("detailModal").classList.remove("open");
     }
 
     function currentCardArray() {
@@ -73,7 +114,7 @@
       const box = document.getElementById("validationBox");
       box.replaceChildren();
       if (res.valid) {
-        box.appendChild(el("div", "ok-text", "✓ 公式デッキ構築ルール適合（50枚・クラス・4枚上限・IRIS ONE・限定すべてOK）"));
+        box.appendChild(el("div", "ok-text", "✓ 構築ルール適合（50枚・クラス・枚数上限すべてOK）"));
       } else {
         box.appendChild(el("div", "err-text", `構築ルール未達（${res.errors.length}件）:`));
         for (const e of res.errors) {
@@ -90,7 +131,10 @@
         if (cnt <= 0) continue;
         const c = cards[did];
         const row = el("div", "zone-row");
-        row.appendChild(el("span", "", `${c.name} (Lv${c.level}) ×${cnt}`));
+        const nameBtn = el("button", "badge badge-btn", `${c.name} (Lv${c.level}) ×${cnt}`);
+        nameBtn.type = "button";
+        nameBtn.addEventListener("click", () => openCardModal(did));
+        row.appendChild(nameBtn);
         const minus = el("button", "btn", "-1");
         minus.addEventListener("click", () => {
           if (cnt <= 1) counts.delete(did);
@@ -109,7 +153,7 @@
       grid.replaceChildren();
 
       const eligible = cards.filter((c) => {
-        if (!["ライバー", "イベント", "ステージ"].includes(c.cardType)) return false;
+        if (!c.classes.length || c.cardType === "チャンネル" || c.cardType === "カラーカード" || c.cardType === "カラー") return false;
         if (!c.classes.some((cl) => ch.classes.includes(cl))) return false;
         if (q && !`${c.cardNo} ${c.name} ${c.tags.join(" ")} ${c.text}`.toLowerCase().includes(q)) return false;
         return true;
@@ -117,6 +161,22 @@
 
       for (const c of eligible) {
         const box = el("div", "card-item");
+        const info = el("button", "info-btn", "i");
+        info.type = "button";
+        info.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          openCardModal(c.defId);
+        });
+        box.appendChild(info);
+
+        const img = document.createElement("img");
+        img.src = c.thumbUrl;
+        img.alt = c.name;
+        img.loading = "lazy";
+        img.style.cursor = "pointer";
+        img.addEventListener("click", () => openCardModal(c.defId));
+        box.appendChild(img);
+
         box.appendChild(el("div", "", `${c.name} (${c.cardNo})`));
         box.appendChild(el("div", "muted", `${c.cardType} Lv${c.level} P${c.power ?? "-"} ${c.tags.join(" ")}`));
         if (c.limited || c.irisOne) {
@@ -124,6 +184,7 @@
         }
         const cur = counts.get(c.defId) || 0;
         const addBtn = el("button", "btn", `+追加 (現在 ${cur})`);
+        addBtn.style.marginTop = "6px";
         addBtn.addEventListener("click", () => {
           const maxC = c.irisOne ? 1 : 4;
           if (cur < maxC) counts.set(c.defId, cur + 1);
@@ -152,18 +213,28 @@
         chSel.appendChild(opt);
       });
       chSel.addEventListener("change", renderAll);
+      document.getElementById("chInfoBtn").addEventListener("click", () => {
+        openCardModal(Number(chSel.value));
+      });
       document.getElementById("filterInput").addEventListener("input", renderPool);
       document.getElementById("clearBtn").addEventListener("click", () => {
         counts.clear();
         renderAll();
       });
       document.getElementById("saveBtn").addEventListener("click", () => {
-        const name = document.getElementById("deckName").value.trim() || "カスタムデッキ";
+        const name = document.getElementById("deckName").value.trim() || "Custom Deck";
         const chId = Number(document.getElementById("chSel").value);
         const list = JSON.parse(localStorage.getItem("nijinana_custom_decks") || "[]");
         list.push({ name, channelDefId: chId, cards: currentCardArray() });
         localStorage.setItem("nijinana_custom_decks", JSON.stringify(list));
-        alert(`「${name}」を保存しました。対戦シミュレータで選択できます。`);
+        alert(`「${name}」を保存しました。Battle で選択できます。`);
+      });
+      document.getElementById("modalCloseBtn").addEventListener("click", closeModal);
+      document.getElementById("detailModal").addEventListener("click", (ev) => {
+        if (ev.target.id === "detailModal") closeModal();
+      });
+      document.addEventListener("keydown", (ev) => {
+        if (ev.key === "Escape") closeModal();
       });
       renderAll();
     }

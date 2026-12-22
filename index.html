@@ -3,45 +3,46 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>にじなな シミュレータ | NIJISANJI 7 Colors Card Game</title>
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
+  <title>7C Sim</title>
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
   <div class="rainbow-bar"></div>
   <header>
-    <h1>NIJISANJI 7 Colors Card Game（にじなな）シミュレータ</h1>
+    <h1>7C Sim</h1>
     <nav>
-      <a href="./index.html" class="active">ホーム</a>
-      <a href="./battle.html">対戦シミュレータ</a>
-      <a href="./deck.html">デッキビルダー</a>
-      <a href="./cards.html">全カード・公式Q&amp;A図鑑</a>
+      <a href="./index.html" class="active">Home</a>
+      <a href="./battle.html">Battle</a>
+      <a href="./deck.html">Deck</a>
+      <a href="./cards.html">Catalog</a>
     </nav>
   </header>
   <main>
     <section class="panel">
-      <h2>公式全204カード・公式Q&amp;A全38件準拠 Rust/WASM 対戦シミュレータ</h2>
+      <h2>WASM Board Simulator</h2>
       <p class="muted">
-        スターターデッキ4種（SD01〜SD04）およびブースターパック第1弾（BP01 COLORS IGNITION 虹の幕開け）の公式公開カード全204ユニーク番号（プレイ可能190種＋カラー14種）と公式Q&amp;A 38件を、ゼロ依存の Rust コアエンジン＋WebAssembly で完全実装しています。
+        ブラウザ上で動作するローカル対戦・デッキ検証・データ閲覧ツールです。盤面のカードを直接クリックして操作でき、ホバーまたは ⓘ ボタンで効果テキストを確認できます。
       </p>
       <div class="zone-row">
-        <a class="btn primary" href="./battle.html">対戦シミュレータを開く</a>
-        <a class="btn" href="./deck.html">デッキを作成する</a>
-        <a class="btn" href="./cards.html">カード・Q&amp;Aを検索する</a>
+        <a class="btn primary" href="./battle.html">Battle を開く</a>
+        <a class="btn" href="./deck.html">Deck を作成</a>
+        <a class="btn" href="./cards.html">Catalog を閲覧</a>
       </div>
     </section>
 
     <section class="grid-3">
       <div class="panel">
-        <h3>対戦シミュレータ（WASM）</h3>
-        <p class="muted">vs CPU 対戦・2人ホットシート対戦・視点切替（ゼロリーク公開状態）・Undo・構築済み8デッキ＋カスタムデッキ対戦に対応。</p>
+        <h3>Battle</h3>
+        <p class="muted">手札・場・カラー枠の直接クリック操作、カード効果テキストのリアルタイム確認、vs CPU / 2P 切替、Undo に対応。</p>
       </div>
       <div class="panel">
-        <h3>公式ルール準拠デッキビルダー</h3>
-        <p class="muted">50枚構成・複色チャンネル含むクラス一致・同一カード番号4枚上限・IRIS ONE 1枚上限・限定アイコン（同じ#/タグ/カード名）を WASM エンジンがリアルタイム検証。</p>
+        <h3>Deck</h3>
+        <p class="muted">50枚構成・クラス一致・枚数上限などの構築ルールをリアルタイム検証し、ローカル保存して対戦に使用可能。</p>
       </div>
       <div class="panel">
-        <h3>全カード＆公式Q&amp;A図鑑</h3>
-        <p class="muted">全204種（チャンネル14・ライバー143・イベント22・ステージ11・カラー14）と公式FAQ 38件を属性・色・種別・キーワードで横断検索。</p>
+        <h3>Catalog</h3>
+        <p class="muted">収録カードとルールQ&amp;Aを属性・色・種別・キーワードで横断検索。</p>
       </div>
     </section>
   </main>
