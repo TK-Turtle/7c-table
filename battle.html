@@ -15,12 +15,12 @@
   <!-- Compact Top HUD -->
   <header class="hud-top">
     <div class="hud-group">
-      <a href="./index.html" class="brand-pill">7C Sim</a>
+      <a href="./index.html" class="brand-pill"><span class="lbl-wide">7C Sim</span><span class="lbl-short">7C</span></a>
       <div class="mode-switch" role="group" aria-label="一人回しモード">
-        <button id="modeAiBtn" class="active" type="button">一人回し (vs AI)</button>
-        <button id="modeSoloBtn" type="button">両面手動 (全公開)</button>
+        <button id="modeAiBtn" class="active" type="button"><span class="lbl-wide">一人回し (vs AI)</span><span class="lbl-short">vsAI</span></button>
+        <button id="modeSoloBtn" type="button"><span class="lbl-wide">両面手動 (全公開)</span><span class="lbl-short">両面</span></button>
       </div>
-      <button id="rerollBtn" class="btn sm primary" type="button">初手引き直し</button>
+      <button id="rerollBtn" class="btn sm primary" type="button"><span class="lbl-wide">初手引き直し</span><span class="lbl-short">引直</span></button>
       <button id="undoBtn" class="btn sm" type="button">戻す</button>
       <button id="deckModalBtn" class="btn sm only-wide" type="button">デッキ変更</button>
     </div>
@@ -28,8 +28,8 @@
       <button id="artToggleBtn" class="btn sm only-wide" type="button">画像: OFF</button>
       <button id="aiStepBtn" class="btn sm only-wide" type="button">AI 1手</button>
       <button id="historyModalBtn" class="btn sm only-wide" type="button">履歴</button>
-      <button id="p2pModalBtn" class="btn sm" type="button">オンライン対戦</button>
-      <button id="menuModalBtn" class="btn sm" type="button">メニュー</button>
+      <button id="p2pModalBtn" class="btn sm" type="button"><span class="lbl-wide">オンライン対戦</span><span class="lbl-short">対戦</span></button>
+      <button id="menuModalBtn" class="btn sm" type="button"><span class="lbl-wide">メニュー</span><span class="lbl-short">設定</span></button>
       <a href="./deck.html" class="btn sm only-wide">Deck</a>
     </div>
   </header>
@@ -464,17 +464,23 @@
       return p2pMode === "guest" ? 1 : 0;
     }
 
+    function setHudBtnLabel(btn, wideText, shortText) {
+      btn.replaceChildren();
+      btn.appendChild(el("span", "lbl-wide", wideText));
+      btn.appendChild(el("span", "lbl-short", shortText));
+    }
+
     function updateP2pHud() {
       const btn = document.getElementById("p2pModalBtn");
       if (!btn) return;
       if (p2pMode === "host") {
-        btn.textContent = "P2P: P1(ホスト)";
+        setHudBtnLabel(btn, "P2P: P1(ホスト)", "P1");
         btn.classList.add("online-live");
       } else if (p2pMode === "guest") {
-        btn.textContent = "P2P: P2(ゲスト)";
+        setHudBtnLabel(btn, "P2P: P2(ゲスト)", "P2");
         btn.classList.add("online-live");
       } else {
-        btn.textContent = "オンライン対戦";
+        setHudBtnLabel(btn, "オンライン対戦", "対戦");
         btn.classList.remove("online-live");
       }
     }

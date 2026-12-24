@@ -74,7 +74,7 @@ html.is-locked body > *:not(#authGate) { display: none !important; }
 }
 
 * { box-sizing: border-box; }
-html, body { margin: 0; padding: 0; }
+html, body { margin: 0; padding: 0; max-width: 100vw; overflow-x: hidden; }
 body {
   font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", system-ui, -apple-system, sans-serif;
   background: var(--bg);
@@ -111,7 +111,12 @@ nav a {
 }
 nav a.active { background: var(--ink); color: #fff; border-color: var(--ink); }
 
-main.page-wrap { max-width: 1320px; margin: 0 auto; padding: 14px; }
+main.page-wrap { max-width: min(1320px, 100%); margin: 0 auto; padding: 14px; }
+.lbl-short { display: none; }
+.lbl-wide { display: inline; }
+.join-room-row { align-items: stretch; }
+.join-room-form { display: flex; align-items: center; gap: 6px; flex: 1 1 240px; min-width: 0; max-width: 100%; }
+.join-room-form input[type="text"] { flex: 1 1 0; min-width: 0; width: 100%; }
 .panel {
   background: var(--paper);
   border: 1px solid var(--line);
@@ -195,6 +200,8 @@ select, input[type="text"], input[type="number"], input[type="password"] {
    ========================================================= */
 body.battle-body {
   height: 100dvh;
+  width: 100%;
+  max-width: 100vw;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -212,6 +219,9 @@ body.battle-body {
   border-bottom: 1px solid var(--line);
   flex-shrink: 0;
   min-height: 40px;
+  width: 100%;
+  max-width: 100vw;
+  overflow: hidden;
 }
 .hud-group { display: flex; align-items: center; gap: 5px; flex-wrap: nowrap; }
 .brand-pill {
@@ -222,6 +232,7 @@ body.battle-body {
   background: var(--ink);
   color: #fff;
   flex-shrink: 0;
+  white-space: nowrap;
 }
 .mode-switch {
   display: inline-flex;
@@ -240,6 +251,7 @@ body.battle-body {
   font-size: 0.72rem;
   font-weight: 800;
   cursor: pointer;
+  white-space: nowrap;
 }
 .mode-switch button.active {
   background: var(--paper);
@@ -252,7 +264,7 @@ body.battle-body {
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: 1fr 290px;
+  grid-template-columns: minmax(0, 1fr) 290px;
   overflow: hidden;
 }
 
@@ -264,6 +276,8 @@ body.battle-body {
   padding: 6px calc(10px + var(--safe-r)) calc(6px + var(--safe-b)) calc(10px + var(--safe-l));
   gap: 5px;
   overflow-y: auto;
+  overflow-x: hidden;
+  min-width: 0;
   background:
     radial-gradient(circle at 50% 0%, rgba(240, 54, 79, 0.05), transparent 45%),
     radial-gradient(circle at 50% 100%, rgba(30, 139, 240, 0.06), transparent 45%),
@@ -280,6 +294,9 @@ body.battle-body {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 .seat-half.mine.active-turn { border-color: var(--mine); }
 .seat-half.theirs.active-turn { border-color: var(--theirs); }
@@ -801,38 +818,153 @@ body.battle-body {
    RESPONSIVE BREAKPOINTS (Tablet & Mobile Portrait <= 720px)
    ========================================================= */
 @media (max-width: 1120px) {
-  .stage-main { grid-template-columns: 1fr; }
+  .stage-main { grid-template-columns: minmax(0, 1fr); }
   .side-inspector { display: none !important; }
-  .board-layout { grid-template-columns: 1fr; }
+  .board-layout { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 720px) {
   :root {
-    /* 5 field cards fit side-by-side in 1 row even on 375px phone! */
-    --w: clamp(56px, 17.6vw, 72px);
+    --w: clamp(54px, 17.6vw, 72px);
     --hw: clamp(66px, 20vw, 84px);
-    --slot-w: clamp(25px, 6.8vw, 32px);
-    --slot-h: calc(var(--slot-w) * 1.26);
+    --slot-w: clamp(26px, 9.5vw, 38px);
+    --slot-h: calc(var(--slot-w) * 1.24);
   }
   .only-wide { display: none !important; }
-  .hud-top { padding: calc(4px + var(--safe-t)) 8px 4px; gap: 4px; }
+  .lbl-wide { display: none; }
+  .lbl-short { display: inline; }
+  .site-header {
+    padding: calc(6px + var(--safe-t)) 10px 6px;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .site-header h1 { font-size: 0.94rem; white-space: nowrap; flex-shrink: 0; }
+  .site-header nav { gap: 4px; flex-wrap: nowrap; }
+  .site-header nav a { padding: 4px 8px; font-size: 0.74rem; white-space: nowrap; }
+  main.page-wrap { padding: 10px; }
+  .panel { padding: 12px; }
+  .grid-3 { grid-template-columns: minmax(0, 1fr); }
+
+  /* Single-row compact HUD on mobile (>= 360px) */
+  .hud-top {
+    padding: calc(4px + var(--safe-t)) 6px 4px;
+    gap: 3px;
+    min-height: 36px;
+    flex-wrap: nowrap;
+  }
+  .hud-top .hud-group {
+    gap: 3px;
+    min-width: 0;
+    flex-shrink: 0;
+  }
+  .brand-pill {
+    font-size: 0.72rem;
+    padding: 3px 6px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .mode-switch {
+    padding: 2px;
+    gap: 1px;
+    border-radius: 7px;
+    flex-shrink: 0;
+  }
+  .mode-switch button {
+    padding: 3px 6px;
+    font-size: 0.68rem;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .hud-top .btn.sm {
+    padding: 3px 6px;
+    font-size: 0.68rem;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
   .board-stage { padding: 4px 6px calc(4px + var(--safe-b)); gap: 4px; }
   .seat-half { border-radius: 13px; padding: 5px 6px; gap: 4px; }
-  .seat-grid { grid-template-columns: 1fr; gap: 4px; }
-  .field-row { gap: 4px; }
-  /* 4 side zones sit in 1 compact 4-column horizontal bar on mobile! */
-  .piles-grid { grid-template-columns: repeat(4, 1fr); gap: 4px; }
-  .pile-tile { min-height: 38px; padding: 3px 5px; font-size: 0.62rem; }
+  .seat-grid { width: 100%; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+
+  /* 5 equal-width field columns spanning 100% (prevents FIELD 1 left clipping) */
+  .field-row {
+    width: 100%;
+    min-width: 0;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+    justify-items: stretch;
+    align-items: center;
+  }
+  .field-row .g-card {
+    width: 100%;
+    min-width: 0;
+    max-width: var(--w);
+    justify-self: center;
+  }
+  .field-row .g-card.is-horizontal {
+    width: 100%;
+    max-width: var(--w);
+  }
+  .field-row .g-card.empty {
+    font-size: 9px;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  /* 4 side zones sit in 1 compact 4-column horizontal bar on mobile */
+  .piles-grid { width: 100%; min-width: 0; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .pile-tile { min-width: 0; min-height: 38px; padding: 3px 5px; font-size: 0.62rem; }
   .pile-text { display: none; }
   .g-card.rested { transform: rotate(90deg) scale(0.71); }
   .g-card.rested:hover, .g-card.rested.is-actionable:hover, .g-card.rested.is-targetable:hover { transform: rotate(90deg) scale(0.75); }
   .g-text { font-size: 7px; line-height: 1.18; padding: 2px 3px; }
-  .color-band { padding: 3px 5px; gap: 4px; }
-  .niji-dot { width: 16px; height: 16px; font-size: 0.56rem; }
-  .phasebar { padding: 4px 7px; border-radius: 9px; gap: 4px; }
+
+  /* 2-row color band on mobile: 7 color slots on row 1, R-V niji gauge on row 2 */
+  .color-band {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    padding: 4px 5px;
+    overflow-x: visible;
+    width: 100%;
+  }
+  .cslot-row {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+    width: 100%;
+    justify-items: center;
+  }
+  .cslot {
+    width: 100%;
+    max-width: 38px;
+    height: auto;
+    aspect-ratio: 5 / 6.2;
+    font-size: 0.72rem;
+  }
+  .niji-strip {
+    width: 100%;
+    justify-content: space-between;
+    gap: 3px;
+    flex-wrap: nowrap;
+  }
+  .niji-dot { width: 18px; height: 18px; font-size: 0.58rem; flex-shrink: 0; }
+
+  .phasebar { width: 100%; max-width: 100%; padding: 4px 7px; border-radius: 9px; gap: 4px; }
+  .phase-pills { max-width: 100%; min-width: 0; }
   .ppill { padding: 2px 5px; font-size: 0.64rem; }
+  .openhand { width: 100%; max-width: 100%; }
   .modal-backdrop { align-items: flex-end; padding: 0; }
   .modal-box { border-radius: 18px 18px 0 0; max-width: 100%; max-height: 82dvh; padding-bottom: calc(14px + var(--safe-b)); }
+}
+
+@media (max-width: 380px) {
+  .hud-top { padding: calc(4px + var(--safe-t)) 4px 4px; gap: 2px; }
+  .hud-top .hud-group { gap: 2px; }
+  .brand-pill { font-size: 0.68rem; padding: 3px 5px; }
+  .mode-switch button { padding: 3px 5px; font-size: 0.64rem; }
+  .hud-top .btn.sm { padding: 3px 5px; font-size: 0.64rem; }
+  .site-header nav a { padding: 4px 6px; font-size: 0.7rem; }
 }
 
 @keyframes pulseTarget {
