@@ -6,6 +6,7 @@
   <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
   <title>Battle | 7C Sim</title>
   <link rel="stylesheet" href="./style.css" />
+  <script src="./auth_gate.js"></script>
 </head>
 <body class="battle-body">
   <div class="rainbow-bar"></div>
@@ -20,14 +21,14 @@
       </div>
       <button id="rerollBtn" class="btn sm primary" type="button">初手引き直し</button>
       <button id="undoBtn" class="btn sm" type="button">戻す</button>
-      <button id="deckModalBtn" class="btn sm" type="button">デッキ変更</button>
+      <button id="deckModalBtn" class="btn sm only-wide" type="button">デッキ変更</button>
     </div>
     <div class="hud-group">
-      <button id="artToggleBtn" class="btn sm" type="button">画像: OFF</button>
-      <button id="aiStepBtn" class="btn sm" type="button">AI 1手</button>
-      <button id="historyModalBtn" class="btn sm" type="button">履歴</button>
-      <button id="menuModalBtn" class="btn sm" type="button">設定・記録</button>
-      <a href="./deck.html" class="btn sm">Deck</a>
+      <button id="artToggleBtn" class="btn sm only-wide" type="button">画像: OFF</button>
+      <button id="aiStepBtn" class="btn sm only-wide" type="button">AI 1手</button>
+      <button id="historyModalBtn" class="btn sm only-wide" type="button">履歴</button>
+      <button id="menuModalBtn" class="btn sm" type="button">メニュー</button>
+      <a href="./deck.html" class="btn sm only-wide">Deck</a>
     </div>
   </header>
 
@@ -379,6 +380,30 @@
       repRow.appendChild(impBtn);
       repRow.appendChild(fIn);
       wrap.appendChild(repRow);
+
+      const quickRow = el("div", "zone-row");
+      quickRow.style.marginBottom = "12px";
+      const qDeck = el("button", "btn sm", "デッキ変更");
+      qDeck.addEventListener("click", () => { closeModal(); openDeckModal(); });
+      quickRow.appendChild(qDeck);
+      const qArt = el("button", "btn sm", `画像: ${showArt ? "ON" : "OFF"}`);
+      qArt.addEventListener("click", () => {
+        showArt = !showArt;
+        document.getElementById("artToggleBtn").textContent = `画像: ${showArt ? "ON" : "OFF"}`;
+        qArt.textContent = `画像: ${showArt ? "ON" : "OFF"}`;
+        render();
+      });
+      quickRow.appendChild(qArt);
+      const qHist = el("button", "btn sm", "対戦履歴");
+      qHist.addEventListener("click", () => { closeModal(); openHistoryModal(); });
+      quickRow.appendChild(qHist);
+      const qAi = el("button", "btn sm", "AI 1手");
+      qAi.addEventListener("click", () => { if (wasm.stepAi()) currentSession.steps.push({ type: "ai" }); render(); });
+      quickRow.appendChild(qAi);
+      const qLock = el("button", "btn sm", "画面をロック");
+      qLock.addEventListener("click", () => window.lock7cSim && window.lock7cSim());
+      quickRow.appendChild(qLock);
+      wrap.appendChild(quickRow);
 
       const navRow = el("div", "zone-row");
       navRow.style.marginTop = "14px";
