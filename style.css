@@ -32,8 +32,8 @@
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-l: env(safe-area-inset-left, 0px);
   /* Proportional viewport-scaled card & slot sizing (5:7 TCG ratio) */
-  --w: clamp(68px, min(11vw, 13dvh), 96px);
-  --hw: clamp(76px, min(11.5vw, 14.2dvh), 104px);
+  --w: clamp(72px, min(11.5vw, 13.6dvh), 106px);
+  --hw: clamp(82px, min(12vw, 14.8dvh), 114px);
   --slot-w: clamp(30px, min(4.2vw, 4.8dvh), 42px);
   --slot-h: calc(var(--slot-w) * 1.28);
   --shadow-sm: 0 2px 0 var(--edge), 0 4px 10px rgba(20, 22, 28, 0.08);
@@ -394,6 +394,7 @@ body.battle-body {
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
   justify-items: center;
+  align-items: center;
 }
 
 /* Exact 5:7 TCG Card Proportions (scaled by --w) */
@@ -425,12 +426,22 @@ body.battle-body {
   font-weight: 800;
   cursor: default;
 }
+.g-card.is-horizontal {
+  aspect-ratio: 7 / 5;
+  width: calc(var(--w) * 1.32);
+}
 .g-card.rested {
   background: #fff9eb;
   border-color: var(--warn);
+  transform: rotate(90deg) scale(0.74);
+  transform-origin: center center;
+  box-shadow: calc(var(--u) * 35) 0 0 var(--warn), 0 calc(var(--u) * 70) calc(var(--u) * 120) rgba(20, 22, 28, 0.15);
 }
-.g-card.rested .g-card-inner {
-  transform: rotate(-5deg);
+.g-card.rested:hover,
+.g-card.rested.is-actionable:hover,
+.g-card.rested.is-targetable:hover {
+  transform: rotate(90deg) scale(0.80);
+  z-index: 6;
 }
 
 .g-strip { height: calc(var(--u) * 75); min-height: 5px; display: flex; width: 100%; flex-shrink: 0; }
@@ -473,6 +484,35 @@ body.battle-body {
   object-fit: contain;
   border-radius: 4px;
   background: var(--well);
+}
+.g-text {
+  flex: 1 1 auto;
+  min-height: 0;
+  background: rgba(244, 245, 247, 0.92);
+  border: 1px solid rgba(20, 22, 28, 0.08);
+  border-radius: 4px;
+  padding: calc(var(--u) * 26) calc(var(--u) * 34);
+  font-size: clamp(7px, calc(var(--u) * 82), 9.5px);
+  line-height: 1.24;
+  color: var(--ink-soft);
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow: hidden;
+}
+.g-text.empty-text {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-dim);
+}
+.pile-text {
+  font-size: 0.6rem;
+  line-height: 1.22;
+  color: var(--ink-soft);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 .g-name {
   font-size: clamp(9.5px, calc(var(--u) * 115), 12.5px);
@@ -783,6 +823,10 @@ body.battle-body {
   /* 4 side zones sit in 1 compact 4-column horizontal bar on mobile! */
   .piles-grid { grid-template-columns: repeat(4, 1fr); gap: 4px; }
   .pile-tile { min-height: 38px; padding: 3px 5px; font-size: 0.62rem; }
+  .pile-text { display: none; }
+  .g-card.rested { transform: rotate(90deg) scale(0.71); }
+  .g-card.rested:hover, .g-card.rested.is-actionable:hover, .g-card.rested.is-targetable:hover { transform: rotate(90deg) scale(0.75); }
+  .g-text { font-size: 7px; line-height: 1.18; padding: 2px 3px; }
   .color-band { padding: 3px 5px; gap: 4px; }
   .niji-dot { width: 16px; height: 16px; font-size: 0.56rem; }
   .phasebar { padding: 4px 7px; border-radius: 9px; gap: 4px; }

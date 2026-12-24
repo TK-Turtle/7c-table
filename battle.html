@@ -386,11 +386,11 @@
       const qDeck = el("button", "btn sm", "デッキ変更");
       qDeck.addEventListener("click", () => { closeModal(); openDeckModal(); });
       quickRow.appendChild(qDeck);
-      const qArt = el("button", "btn sm", `画像: ${showArt ? "ON" : "OFF"}`);
+      const qArt = el("button", "btn sm", `表示: ${showArt ? "画像" : "テキスト"}`);
       qArt.addEventListener("click", () => {
         showArt = !showArt;
-        document.getElementById("artToggleBtn").textContent = `画像: ${showArt ? "ON" : "OFF"}`;
-        qArt.textContent = `画像: ${showArt ? "ON" : "OFF"}`;
+        document.getElementById("artToggleBtn").textContent = `表示: ${showArt ? "画像" : "テキスト"}`;
+        qArt.textContent = `表示: ${showArt ? "画像" : "テキスト"}`;
         render();
       });
       quickRow.appendChild(qArt);
@@ -521,7 +521,7 @@
 
     function buildCardTile(defId, fieldCard, acts) {
       const c = cards[defId];
-      const card = el("div", "g-card" + (fieldCard && fieldCard.rested ? " rested" : ""));
+      const card = el("div", "g-card" + (fieldCard && fieldCard.rested ? " rested" : "") + (c.horizontal ? " is-horizontal" : ""));
       const isTarget = acts.some((a) => ["attackTarget", "selectField", "discardField", "payCostField", "payCostHand", "replaceHand", "selectHand"].includes(a.kind));
       if (acts.length > 0) card.classList.add(isTarget ? "is-targetable" : "is-actionable");
 
@@ -548,6 +548,8 @@
       top.appendChild(el("span", "g-class", classText(c.classes)));
       inner.appendChild(top);
 
+      inner.appendChild(el("div", "g-name", c.name || "カラー"));
+
       if (showArt && c.thumbUrl) {
         const img = document.createElement("img");
         img.src = c.thumbUrl;
@@ -555,11 +557,14 @@
         img.className = "g-art";
         img.loading = "lazy";
         inner.appendChild(img);
-      }
-
-      inner.appendChild(el("div", "g-name", c.name || "カラー"));
-      if (c.tags && c.tags.length) {
-        inner.appendChild(el("div", "g-tags", c.tags.join(" ")));
+        if (c.tags && c.tags.length) {
+          inner.appendChild(el("div", "g-tags", c.tags.join(" ")));
+        }
+      } else {
+        const rawText = (c.text || "").trim();
+        const tagLine = (c.tags && c.tags.length) ? c.tags.join(" ") : "";
+        const displayTxt = rawText || tagLine || "効果なし";
+        inner.appendChild(el("div", rawText ? "g-text" : "g-text empty-text", displayTxt));
       }
 
       if (fieldCard) {
@@ -667,6 +672,7 @@
       chK.appendChild(el("span", "", `下${pl.channelUnderCount}`));
       chTile.appendChild(chK);
       chTile.appendChild(el("div", "pile-v", ch.name));
+      if (ch.text) chTile.appendChild(el("div", "pile-text", ch.text.trim()));
       if (chAct) chTile.appendChild(el("div", "act-banner", "起動可"));
       chTile.addEventListener("mouseenter", () => updateInspector(pl.channelDefId));
       chTile.addEventListener("contextmenu", (ev) => { ev.preventDefault(); openCardModal(pl.channelDefId); });
@@ -683,6 +689,7 @@
       if (pl.stage) {
         const stc = cards[pl.stage.defId];
         stTile.appendChild(el("div", "pile-v", stc.name));
+        if (stc.text) stTile.appendChild(el("div", "pile-text", stc.text.trim()));
         if (stAct) stTile.appendChild(el("div", "act-banner", "起動可"));
         stTile.addEventListener("mouseenter", () => updateInspector(pl.stage.defId));
         stTile.addEventListener("click", () => stAct ? doStep(stAct.idx) : openCardModal(pl.stage.defId));
@@ -934,7 +941,7 @@
       });
       document.getElementById("artToggleBtn").addEventListener("click", (ev) => {
         showArt = !showArt;
-        ev.currentTarget.textContent = `画像: ${showArt ? "ON" : "OFF"}`;
+        ev.currentTarget.textContent = `表示: ${showArt ? "画像" : "テキスト"}`;
         render();
       });
       document.getElementById("deckModalBtn").addEventListener("click", openDeckModal);
