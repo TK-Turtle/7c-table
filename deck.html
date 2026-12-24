@@ -24,10 +24,17 @@
     <section class="panel zone-row">
       <label>デッキ名: <input id="deckName" type="text" value="My Deck 1" /></label>
       <label>CH: <select id="chSel"></select></label>
-      <button id="chInfoBtn" class="btn">CHテキスト</button>
-      <button id="saveBtn" class="btn primary">ローカル保存</button>
-      <button id="clearBtn" class="btn">クリア</button>
+      <button id="chInfoBtn" class="btn" type="button">CHテキスト</button>
+      <button id="saveBtn" class="btn primary" type="button">ローカル保存</button>
+      <button id="issueCodeBtn" class="btn decide" type="button">デッキコード発行</button>
+      <button id="clearBtn" class="btn" type="button">クリア</button>
       <span id="deckStats" class="badge">0 / 50 枚</span>
+    </section>
+
+    <section class="panel zone-row">
+      <input id="deckCodeInput" type="text" placeholder="デッキコード (7C1-...) を貼り付けて読込 / 発行結果" style="flex:1;min-width:220px" />
+      <button id="importCodeBtn" class="btn" type="button">コード読込</button>
+      <button id="copyCodeBtn" class="btn" type="button">コードコピー</button>
     </section>
 
     <section id="validationBox" class="panel"></section>
@@ -43,6 +50,8 @@
       <aside class="panel">
         <h3 style="margin-top:0">現在のメインデッキ</h3>
         <div id="deckList"></div>
+        <h3 style="margin-top:16px;padding-top:10px;border-top:1px solid var(--line)">保存済みデッキ (ブラウザ)</h3>
+        <div id="savedDecksBox"></div>
       </aside>
     </div>
   </main>
@@ -59,6 +68,7 @@
 
   <script type="module">
     import { NijinanaWasm } from "./wasm_bridge.js";
+    import { encodeDeckCode, decodeDeckCode, loadSavedDecks, saveDeckList } from "./deck_code.js";
 
     let wasm = null;
     let cards = [];
@@ -206,8 +216,8 @@
     async function boot() {
       if (window.when7cUnlocked) await window.when7cUnlocked();
       [cards, wasm] = await Promise.all([
-        fetch("./data/cards.json").then((r) => r.json()),
-        NijinanaWasm.load("./wasm/nijinana_wasm.wasm")
+        window.fetch7cJson("./data/cards.enc"),
+        NijinanaWasm.load("./wasm/engine.wasm")
       ]);
       const chSel = document.getElementById("chSel");
       cards.filter((c) => c.cardType === "チャンネル").forEach((c) => {
@@ -224,14 +234,114 @@
         counts.clear();
         renderAll();
       });
+      function renderSavedDecks() {
+        const box = document.getElementById("savedDecksBox");
+        box.replaceChildren();
+        const list = loadSavedDecks();
+        if (!list.length) {
+          box.appendChild(el("div", "muted", "保存済みデッキはありません。"));
+          return;
+        }
+        list.forEach((dk, idx) => {
+          const row = el("div", "zone-row");
+          row.style.marginBottom = "6px";
+          row.style.justifyContent = "space-between";
+          const label = el("span", "", `${dk.name} (${dk.cards ? dk.cards.length : 0}枚)`);
+          label.style.fontSize = "0.82rem";
+          label.style.fontWeight = "700";
+          row.appendChild(label);
+
+          const btns = el("div", "hud-group");
+          const loadB = el("button", "btn sm", "読込");
+          loadB.type = "button";
+          loadB.addEventListener("click", () => {
+            document.getElementById("deckName").value = dk.name || "Custom Deck";
+            document.getElementById("chSel").value = String(dk.channelDefId);
+            counts.clear();
+            for (const id of dk.cards || []) counts.set(id, (counts.get(id) || 0) + 1);
+            renderAll();
+          });
+          const codeB = el("button", "btn sm", "コード");
+          codeB.type = "button";
+          codeB.addEventListener("click", async () => {
+            try {
+              const code = encodeDeckCode(dk.channelDefId, dk.cards);
+              document.getElementById("deckCodeInput").value = code;
+              await navigator.clipboard.writeText(code);
+              codeB.textContent = "コピー済";
+              setTimeout(() => { codeB.textContent = "コード"; }, 1400);
+            } catch (e) {
+              alert(e.message);
+            }
+          });
+          const delB = el("button", "btn sm danger", "削除");
+          delB.type = "button";
+          delB.addEventListener("click", () => {
+            const cur = loadSavedDecks();
+            cur.splice(idx, 1);
+            saveDeckList(cur);
+            renderSavedDecks();
+          });
+          btns.appendChild(loadB);
+          btns.appendChild(codeB);
+          btns.appendChild(delB);
+          row.appendChild(btns);
+          box.appendChild(row);
+        });
+      }
+
       document.getElementById("saveBtn").addEventListener("click", () => {
         const name = document.getElementById("deckName").value.trim() || "Custom Deck";
         const chId = Number(document.getElementById("chSel").value);
-        const list = JSON.parse(localStorage.getItem("nijinana_custom_decks") || "[]");
+        const list = loadSavedDecks();
         list.push({ name, channelDefId: chId, cards: currentCardArray() });
-        localStorage.setItem("nijinana_custom_decks", JSON.stringify(list));
-        alert(`「${name}」を保存しました。Battle で選択できます。`);
+        saveDeckList(list);
+        renderSavedDecks();
+        alert(`「${name}」をブラウザに保存しました。Battle で選択できます。`);
       });
+
+      document.getElementById("issueCodeBtn").addEventListener("click", async () => {
+        try {
+          const chId = Number(document.getElementById("chSel").value);
+          const code = encodeDeckCode(chId, currentCardArray());
+          const inp = document.getElementById("deckCodeInput");
+          inp.value = code;
+          inp.select();
+          try {
+            await navigator.clipboard.writeText(code);
+            alert("デッキコードを発行し、クリップボードにコピーしました。");
+          } catch {
+            alert("デッキコードを発行しました（入力欄からコピーしてください）。");
+          }
+        } catch (e) {
+          alert(e.message);
+        }
+      });
+
+      document.getElementById("copyCodeBtn").addEventListener("click", async () => {
+        const val = document.getElementById("deckCodeInput").value.trim();
+        if (!val) return alert("まずデッキコードを発行または入力してください。");
+        try {
+          await navigator.clipboard.writeText(val);
+          alert("コピーしました。");
+        } catch {
+          prompt("デッキコード", val);
+        }
+      });
+
+      document.getElementById("importCodeBtn").addEventListener("click", () => {
+        try {
+          const parsed = decodeDeckCode(document.getElementById("deckCodeInput").value);
+          document.getElementById("chSel").value = String(parsed.ch);
+          counts.clear();
+          for (const id of parsed.cards) counts.set(id, (counts.get(id) || 0) + 1);
+          renderAll();
+        } catch (e) {
+          alert(`コード読込エラー: ${e.message}`);
+        }
+      });
+
+      renderSavedDecks();
       document.getElementById("modalCloseBtn").addEventListener("click", closeModal);
       document.getElementById("detailModal").addEventListener("click", (ev) => {
         if (ev.target.id === "detailModal") closeModal();

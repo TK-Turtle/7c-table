@@ -1,31 +1,52 @@
 (() => {
   const TARGET_HASH = "a03a6c107d0c754d3a8971f0418f99d11fc21bbf540387c3bb5ef1f8cd88ea77";
   const STORE_KEY = "7c_sim_auth_v1";
+  const PASS_KEY = "7c_sim_key_v1";
+  let activePass = "";
+
+  function getStoredPass() {
+    try {
+      return sessionStorage.getItem(PASS_KEY) || localStorage.getItem(PASS_KEY) || "";
+    } catch {
+      return "";
+    }
+  }
 
   function isUnlocked() {
     try {
-      return (
+      const hasHash =
         sessionStorage.getItem(STORE_KEY) === TARGET_HASH ||
-        localStorage.getItem(STORE_KEY) === TARGET_HASH
-      );
+        localStorage.getItem(STORE_KEY) === TARGET_HASH;
+      const p = activePass || getStoredPass();
+      if (hasHash && p) {
+        activePass = p;
+        return true;
+      }
+      return false;
     } catch {
       return false;
     }
   }
 
-  function markUnlocked() {
+  function markUnlocked(passphrase) {
+    activePass = passphrase;
     try {
       sessionStorage.setItem(STORE_KEY, TARGET_HASH);
       localStorage.setItem(STORE_KEY, TARGET_HASH);
+      sessionStorage.setItem(PASS_KEY, passphrase);
+      localStorage.setItem(PASS_KEY, passphrase);
     } catch {
-      // ignore storage quota / private mode errors
+      // ignore private-mode storage restrictions
     }
   }
 
   window.lock7cSim = () => {
+    activePass = "";
     try {
       sessionStorage.removeItem(STORE_KEY);
       localStorage.removeItem(STORE_KEY);
+      sessionStorage.removeItem(PASS_KEY);
+      localStorage.removeItem(PASS_KEY);
     } catch {}
     location.reload();
   };
@@ -34,6 +55,56 @@
   const unlockPromise = new Promise((res) => { resolveUnlock = res; });
   window.when7cUnlocked = () => (isUnlocked() ? Promise.resolve(true) : unlockPromise);
   window.get7cAuthToken = () => (isUnlocked() ? TARGET_HASH : "");
+
+  function b64ToBytes(b64) {
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  async function decryptEnvelope(env, passphrase) {
+    if (!window.crypto || !window.crypto.subtle) {
+      throw new Error("HTTPS環境（WebCrypto対応ブラウザ）で開いてください");
+    }
+    const enc = new TextEncoder();
+    const baseKey = await window.crypto.subtle.importKey(
+      "raw",
+      enc.encode(passphrase),
+      "PBKDF2",
+      false,
+      ["deriveKey"]
+    );
+    const aesKey = await window.crypto.subtle.deriveKey(
+      {
+        name: "PBKDF2",
+        salt: b64ToBytes(env.salt),
+        iterations: Number(env.iter) || 100000,
+        hash: "SHA-256"
+      },
+      baseKey,
+      { name: "AES-GCM", length: 256 },
+      false,
+      ["decrypt"]
+    );
+    const plainBuf = await window.crypto.subtle.decrypt(
+      { name: "AES-GCM", iv: b64ToBytes(env.iv) },
+      aesKey,
+      b64ToBytes(env.ct)
+    );
+    return JSON.parse(new TextDecoder().decode(plainBuf));
+  }
+
+  window.fetch7cJson = async (url) => {
+    await window.when7cUnlocked();
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error(`データの取得に失敗しました (${resp.status})`);
+    const env = await resp.json();
+    if (env && env.v === 1 && env.ct && env.iv && env.salt) {
+      return decryptEnvelope(env, activePass || getStoredPass());
+    }
+    return env;
+  };
 
   if (isUnlocked()) {
     resolveUnlock(true);
@@ -51,7 +122,6 @@
         .map((b) => b.toString(16).padStart(2, "0"))
         .join("");
     }
-    // Pure-JS fallback (RFC 6234) for non-HTTPS local preview
     const K = [
       0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
       0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
@@ -71,31 +141,28 @@
     const dv = new DataView(msg.buffer);
     dv.setUint32(padLen - 4, bitLen >>> 0, false);
     const W = new Uint32Array(64);
-    const rotr = (x, n) => (x >>> n) | (x << (32 - n));
     for (let off = 0; off < padLen; off += 64) {
       for (let i = 0; i < 16; i++) W[i] = dv.getUint32(off + i * 4, false);
       for (let i = 16; i < 64; i++) {
-        const s0 = rotr(W[i - 15], 7) ^ rotr(W[i - 15], 18) ^ (W[i - 15] >>> 3);
-        const s1 = rotr(W[i - 2], 17) ^ rotr(W[i - 2], 19) ^ (W[i - 2] >>> 10);
+        const s0 = ((W[i - 15] >>> 7) | (W[i - 15] << 25)) ^ ((W[i - 15] >>> 18) | (W[i - 15] << 14)) ^ (W[i - 15] >>> 3);
+        const s1 = ((W[i - 2] >>> 17) | (W[i - 2] << 15)) ^ ((W[i - 2] >>> 19) | (W[i - 2] << 13)) ^ (W[i - 2] >>> 10);
         W[i] = (W[i - 16] + s0 + W[i - 7] + s1) >>> 0;
       }
       let [a, b, c, d, e, f, g, h] = H;
       for (let i = 0; i < 64; i++) {
-        const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
-        const ch = (e & f) ^ (~e & g);
+        const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+        const ch = (e & f) ^ ((~e) & g);
         const t1 = (h + S1 + ch + K[i] + W[i]) >>> 0;
-        const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+        const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
         const maj = (a & b) ^ (a & c) ^ (b & c);
         const t2 = (S0 + maj) >>> 0;
         h = g; g = f; f = e; e = (d + t1) >>> 0;
         d = c; c = b; b = a; a = (t1 + t2) >>> 0;
       }
-      H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0;
-      H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
-      H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0;
-      H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+      H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+      H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
     }
-    return H.map((x) => x.toString(16).padStart(8, "0")).join("");
+    return H.map((v) => v.toString(16).padStart(8, "0")).join("");
   }
 
   function mountGate() {
@@ -106,39 +173,35 @@
 
     const card = document.createElement("form");
     card.className = "auth-card";
-    card.autocomplete = "off";
+    card.setAttribute("autocomplete", "off");
 
-    const ribbon = document.createElement("div");
-    ribbon.className = "rainbow-bar";
-    card.appendChild(ribbon);
+    const bar = document.createElement("div");
+    bar.className = "rainbow-bar";
+    card.appendChild(bar);
 
     const body = document.createElement("div");
     body.className = "auth-body";
 
-    const title = document.createElement("h2");
+    const title = document.createElement("div");
+    title.className = "auth-title";
     title.textContent = "7C Sim";
-    title.style.margin = "0 0 6px 0";
     body.appendChild(title);
 
-    const sub = document.createElement("p");
-    sub.className = "muted";
-    sub.style.margin = "0 0 14px 0";
-    sub.style.fontSize = "0.84rem";
+    const sub = document.createElement("div");
+    sub.className = "auth-sub";
     sub.textContent = "パスワードを入力してください";
     body.appendChild(sub);
 
     const input = document.createElement("input");
     input.type = "password";
-    input.placeholder = "Password";
-    input.autocomplete = "current-password";
     input.className = "auth-input";
+    input.placeholder = "Passcode";
+    input.setAttribute("autocomplete", "current-password");
+    input.required = true;
     body.appendChild(input);
 
     const err = document.createElement("div");
-    err.className = "err-text";
-    err.style.fontSize = "0.8rem";
-    err.style.minHeight = "1.2em";
-    err.style.marginTop = "6px";
+    err.className = "auth-err";
     body.appendChild(err);
 
     const btn = document.createElement("button");
@@ -159,7 +222,7 @@
       const val = input.value;
       const digest = await sha256Hex(val);
       if (digest === TARGET_HASH) {
-        markUnlocked();
+        markUnlocked(val);
         document.documentElement.classList.remove("is-locked");
         gate.remove();
         if (resolveUnlock) resolveUnlock(true);

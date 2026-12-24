@@ -86,6 +86,7 @@
   <script type="module">
     import { NijinanaWasm } from "./wasm_bridge.js";
     import { P2PBattleClient } from "./p2p.js";
+    import { decodeDeckCode, loadSavedDecks, saveDeckList } from "./deck_code.js";
 
     let wasm = null;
     let cards = [];
@@ -279,12 +280,7 @@
     }
 
     function loadCustomDecks() {
-      try {
-        const raw = localStorage.getItem("nijinana_custom_decks");
-        return raw ? JSON.parse(raw) : [];
-      } catch {
-        return [];
-      }
+      return loadSavedDecks();
     }
 
     function allDeckEntries() {
@@ -324,6 +320,35 @@
 
       wrap.appendChild(mkSelect("自分（P1）デッキ", selectedP1Key, (v) => { selectedP1Key = v; }));
       wrap.appendChild(mkSelect("相手（P2）デッキ", selectedP2Key, (v) => { selectedP2Key = v; }));
+
+      const codeRowWrap = el("div");
+      codeRowWrap.style.marginBottom = "12px";
+      codeRowWrap.appendChild(el("div", "", "デッキコード (7C1-...) を読み込んで追加"));
+      const codeRow = el("div", "hud-group");
+      codeRow.style.marginTop = "4px";
+      const codeIn = document.createElement("input");
+      codeIn.type = "text";
+      codeIn.placeholder = "7C1-...";
+      codeIn.style.flex = "1";
+      const codeAddBtn = el("button", "btn sm", "コード読込");
+      codeAddBtn.type = "button";
+      codeAddBtn.addEventListener("click", () => {
+        try {
+          const parsed = decodeDeckCode(codeIn.value);
+          const list = loadSavedDecks();
+          const newName = `Code Deck ${list.length + 1}`;
+          list.push({ name: newName, channelDefId: parsed.ch, cards: parsed.cards });
+          saveDeckList(list);
+          selectedP1Key = `custom:${list.length - 1}`;
+          openDeckModal();
+        } catch (e) {
+          alert(`デッキコードエラー: ${e.message}`);
+        }
+      });
+      codeRow.appendChild(codeIn);
+      codeRow.appendChild(codeAddBtn);
+      codeRowWrap.appendChild(codeRow);
+      wrap.appendChild(codeRowWrap);
 
       const btns = el("div", "zone-row");
       const applyBtn = el("button", "btn decide", "このデッキで一人回し開始");
@@ -559,10 +584,10 @@
       const deckRow = el("div", "field");
       deckRow.appendChild(el("label", "", "使用する自分のデッキ"));
       const deckSel = document.createElement("select");
-      for (const opt of getAllDeckOptions()) {
+      for (const opt of allDeckEntries()) {
         const o = document.createElement("option");
         o.value = opt.key;
-        o.textContent = opt.label;
+        o.textContent = opt.name;
         if (opt.key === selectedP1Key) o.selected = true;
         deckSel.appendChild(o);
       }
@@ -1198,9 +1223,9 @@
     async function boot() {
       if (window.when7cUnlocked) await window.when7cUnlocked();
       const [cardsResp, decksResp, wasmInst] = await Promise.all([
-        fetch("./data/cards.json").then((r) => r.json()),
-        fetch("./data/decks.json").then((r) => r.json()),
-        NijinanaWasm.load("./wasm/nijinana_wasm.wasm")
+        window.fetch7cJson("./data/cards.enc"),
+        window.fetch7cJson("./data/decks.enc"),
+        NijinanaWasm.load("./wasm/engine.wasm")
       ]);
       cards = cardsResp;
       decks = decksResp;

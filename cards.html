@@ -133,8 +133,8 @@
     async function boot() {
       if (window.when7cUnlocked) await window.when7cUnlocked();
       [cards, faqs] = await Promise.all([
-        fetch("./data/cards.json").then((r) => r.json()),
-        fetch("./data/faq.json").then((r) => r.json())
+        window.fetch7cJson("./data/cards.enc"),
+        window.fetch7cJson("./data/faq.enc")
       ]);
       const typeSel = document.getElementById("typeSel");
       const types = [...new Set(cards.map((c) => c.cardType))];
