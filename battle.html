@@ -2,135 +2,79 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
   <title>Battle | 7C Sim</title>
   <link rel="stylesheet" href="./style.css" />
 </head>
-<body>
+<body class="battle-body">
   <div class="rainbow-bar"></div>
-  <header>
-    <h1>7C Sim — Battle</h1>
-    <nav>
-      <a href="./index.html">Home</a>
-      <a href="./battle.html" class="active">Battle</a>
-      <a href="./deck.html">Deck</a>
-      <a href="./cards.html">Catalog</a>
-    </nav>
+
+  <!-- Compact Top HUD -->
+  <header class="hud-top">
+    <div class="hud-group">
+      <a href="./index.html" class="brand-pill">7C Sim</a>
+      <div class="mode-switch" role="group" aria-label="一人回しモード">
+        <button id="modeAiBtn" class="active" type="button">一人回し (vs AI)</button>
+        <button id="modeSoloBtn" type="button">両面手動 (全公開)</button>
+      </div>
+      <button id="rerollBtn" class="btn sm primary" type="button">初手引き直し</button>
+      <button id="undoBtn" class="btn sm" type="button">戻す</button>
+      <button id="deckModalBtn" class="btn sm" type="button">デッキ変更</button>
+    </div>
+    <div class="hud-group">
+      <button id="artToggleBtn" class="btn sm" type="button">画像: OFF</button>
+      <button id="aiStepBtn" class="btn sm" type="button">AI 1手</button>
+      <button id="historyModalBtn" class="btn sm" type="button">履歴</button>
+      <button id="menuModalBtn" class="btn sm" type="button">設定・記録</button>
+      <a href="./deck.html" class="btn sm">Deck</a>
+    </div>
   </header>
 
-  <main>
-    <!-- Top Compact Toolbar -->
-    <div class="toolbar-bar">
-      <div class="toolbar-group">
-        <button id="startBtn" class="btn primary">新規対戦</button>
-        <button id="resetBtn" class="btn">初期盤面に戻す</button>
-        <button id="undoBtn" class="btn">元に戻す</button>
-        <button id="aiStepBtn" class="btn">AI 1手</button>
-      </div>
-      <div class="toolbar-group">
-        <button id="toggleOppBtn" class="btn">相手の全フィールドを表示: ON</button>
-        <span id="statusBadge" class="badge">読み込み中...</span>
-      </div>
+  <!-- Full-Viewport Main Stage -->
+  <div class="stage-main">
+    <div class="board-stage">
+      <!-- Opponent Half (Top) -->
+      <section id="p2Zone" class="seat-half theirs"></section>
+
+      <!-- Center Phase Bar & Action Strip -->
+      <section class="phasebar">
+        <div class="phase-pills" id="phaseSteps"></div>
+        <div class="hud-group">
+          <span id="turnBadge" class="badge">Turn 1</span>
+          <button id="nextPhaseBtn" class="btn decide" type="button" disabled>次へ →</button>
+        </div>
+        <div class="decide-bar">
+          <span id="promptBar" class="prompt-msg">読み込み中...</span>
+          <div id="actionsBox" class="hud-group"></div>
+          <div id="visualChoices" class="choice-cards"></div>
+        </div>
+      </section>
+
+      <!-- Player Half (Bottom) -->
+      <section id="p1Zone" class="seat-half mine"></section>
     </div>
 
-    <div class="playmat-shell">
-      <!-- Left / Center: Authentic 2P Playmat -->
-      <div>
-        <!-- Opponent Half (Top) -->
-        <section id="p2Zone" class="mat-half"></section>
-
-        <!-- Center 5-Step Phase Stepper & Action Prompt -->
-        <section class="phase-bar">
-          <div class="phase-steps" id="phaseSteps"></div>
-          <div class="toolbar-group">
-            <span id="turnBadge" class="badge">Turn 1</span>
-            <button id="nextPhaseBtn" class="btn next-phase" disabled>次へ →</button>
-          </div>
-          <div class="prompt-strip">
-            <span id="promptBar" style="font-size:0.84rem;font-weight:700"></span>
-            <div id="actionsBox" class="toolbar-group"></div>
-            <div id="visualChoices" class="visual-choices"></div>
-          </div>
-        </section>
-
-        <!-- Player Half (Bottom) -->
-        <section id="p1Zone" class="mat-half"></section>
+    <!-- Right Floating Detail Inspector (Desktop) -->
+    <aside class="side-inspector">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <strong style="font-size:0.88rem">カード詳細・効果テキスト</strong>
+        <span class="muted" style="font-size:0.72rem">ホバー / 右クリック / i</span>
       </div>
-
-      <!-- Right Drawer: 効果 / 履歴 / 設定・リプレイ -->
-      <aside class="panel drawer-panel">
-        <div class="tab-bar">
-          <button class="tab-btn active" data-tab="effect">効果確認</button>
-          <button class="tab-btn" data-tab="history">履歴</button>
-          <button class="tab-btn" data-tab="settings">設定・記録</button>
+      <div id="inspectorBox">
+        <div class="muted" style="font-size:0.82rem">
+          盤面や手札のカードにカーソルを合わせると、効果テキスト・パワー・タグが表示されます。
         </div>
+      </div>
+    </aside>
+  </div>
 
-        <div id="tab-effect" class="tab-pane active">
-          <div class="muted" style="font-size:0.74rem;margin-bottom:8px">
-            ホバー / 右クリック / ⓘ で効果テキストを表示（緑枠＝操作可 / 黄枠＝対象選択）
-          </div>
-          <div id="inspectorBox">
-            <div class="muted" style="font-size:0.82rem">盤面や手札のカードにカーソルを合わせると効果テキストが表示されます。</div>
-          </div>
-        </div>
-
-        <div id="tab-history" class="tab-pane">
-          <div id="logBox" class="log-box"></div>
-        </div>
-
-        <div id="tab-settings" class="tab-pane">
-          <div class="setting-row">
-            <label>P1 デッキ</label>
-            <select id="p1Deck"></select>
-          </div>
-          <div class="setting-row">
-            <label>P2 デッキ</label>
-            <select id="p2Deck"></select>
-          </div>
-          <div class="setting-row">
-            <label>モード</label>
-            <select id="modeSel">
-              <option value="cpu">vs CPU（P2 自動）</option>
-              <option value="hotseat">一人回し / 2P 手動</option>
-            </select>
-          </div>
-          <div class="setting-row">
-            <label>視点（情報公開範囲）</label>
-            <select id="perspSel">
-              <option value="0">P1 視点（非公開情報は隠蔽）</option>
-              <option value="1">P2 視点（非公開情報は隠蔽）</option>
-              <option value="2">全公開（一人回し向け）</option>
-            </select>
-          </div>
-          <div class="setting-row">
-            <label>乱数シード</label>
-            <input id="seedInput" type="number" value="42" />
-          </div>
-          <div class="zone-row" style="margin-top:8px">
-            <button id="applyNewBtn" class="btn primary">この設定で開始</button>
-          </div>
-
-          <div style="border-top:1px solid var(--border);margin-top:12px;padding-top:10px">
-            <div class="mat-label">REPLAY 記録 / 再生</div>
-            <div class="zone-row">
-              <button id="exportReplayBtn" class="btn">リプレイJSON保存</button>
-              <button id="importReplayBtn" class="btn">リプレイ読込・再生</button>
-              <input id="replayFileInput" type="file" accept=".json,application/json" style="display:none" />
-            </div>
-            <div id="replayStatus" class="muted" style="font-size:0.74rem">操作は自動で記録されています。</div>
-          </div>
-        </div>
-      </aside>
-    </div>
-  </main>
-
-  <!-- Card Detail / Log List Modal -->
-  <div id="detailModal" class="modal-backdrop">
+  <!-- Universal Modal (Card Detail / Log List / Deck Picker / History / Settings & Replay) -->
+  <div id="appModal" class="modal-backdrop">
     <div class="modal-box">
       <div class="modal-head">
         <strong id="modalTitle">詳細</strong>
-        <button id="modalCloseBtn" class="btn">閉じる</button>
+        <button id="modalCloseBtn" class="btn sm" type="button">閉じる</button>
       </div>
       <div id="modalBody"></div>
     </div>
@@ -142,15 +86,25 @@
     let wasm = null;
     let cards = [];
     let decks = [];
-    let showOppFull = true;
+    let soloMode = "cpu"; // "cpu" (vs AI, P1 view) | "solo" (manual 2P, full reveal)
+    let showArt = false;  // clean studio typographic face by default (toggleable!)
+    let selectedP1Key = "preset:0";
+    let selectedP2Key = "preset:1";
+    let currentSeed = 42;
     let currentSession = { seed: 42, p1: null, p2: null, steps: [] };
+
     const COLOR_NAMES = ["R", "O", "Y", "G", "B", "I", "V"];
+    const COLOR_HEX = {
+      R: "var(--c-R)", O: "var(--c-O)", Y: "var(--c-Y)",
+      G: "var(--c-G)", B: "var(--c-B)", I: "var(--c-I)", V: "var(--c-V)"
+    };
+    const CLASS_ICON = { "太陽": "☀", "月": "🌙", "彗星": "☄", "星": "★" };
     const PHASES = [
-      { key: "Start", label: "01 スタート" },
-      { key: "Main", label: "02 メイン" },
-      { key: "Action", label: "03 アクション" },
-      { key: "Set", label: "04 セット" },
-      { key: "End", label: "05 エンド" }
+      { key: "Start", label: "スタート" },
+      { key: "Main", label: "メイン" },
+      { key: "Action", label: "アクション" },
+      { key: "Set", label: "セット" },
+      { key: "End", label: "エンド" }
     ];
 
     function el(tag, cls, text) {
@@ -160,45 +114,89 @@
       return n;
     }
 
-    function colorBadges(mask) {
-      const wrap = el("span");
-      for (let i = 0; i < 7; i++) {
-        if (mask & (1 << i)) {
-          const c = COLOR_NAMES[i];
-          const b = el("span", `badge c-${c}`, c);
-          b.style.marginRight = "2px";
-          wrap.appendChild(b);
+    function appendFormattedText(container, rawText) {
+      const text = rawText || "（効果テキストなし）";
+      const parts = text.split(/(【[^】]+】)/g);
+      for (const part of parts) {
+        if (!part) continue;
+        if (part.startsWith("【") && part.endsWith("】")) {
+          container.appendChild(el("span", "kw-pill", part));
+        } else {
+          container.appendChild(document.createTextNode(part));
         }
       }
-      return wrap;
     }
 
-    function buildCardDetailContent(defId, fieldCard = null, large = false) {
-      const c = cards[defId];
-      const frag = document.createDocumentFragment();
-      if (!c) return frag;
-
-      const top = el("div", "inspector-box");
-      const img = document.createElement("img");
-      img.src = large ? (c.imageUrl || c.thumbUrl) : c.thumbUrl;
-      img.alt = c.name || c.cardNo;
-      if (large) img.className = "modal-img";
-      top.appendChild(img);
-
-      const meta = el("div");
-      meta.appendChild(el("div", "", `${c.name || "カラー"} (${c.cardNo})`));
-      const baseP = c.power !== null && c.power !== undefined ? c.power.toLocaleString() : "-";
-      const curP = fieldCard ? ` → 現在P: ${fieldCard.power.toLocaleString()}` : "";
-      meta.appendChild(el("div", "muted", `${c.cardType} | ${c.classes.join("/") || "-"} | Lv${c.level ?? "-"} | P${baseP}${curP}`));
-      if (c.colors && c.colors.length) {
-        const crow = el("div", "zone-row");
-        crow.style.marginTop = "4px";
-        c.colors.forEach((col) => crow.appendChild(el("span", `badge c-${col}`, col)));
-        meta.appendChild(crow);
+    function makeColorStrip(colorMaskOrList) {
+      const strip = el("div", "g-strip");
+      let cols = [];
+      if (Array.isArray(colorMaskOrList)) {
+        cols = colorMaskOrList;
+      } else {
+        for (let i = 0; i < 7; i++) {
+          if (colorMaskOrList & (1 << i)) cols.push(COLOR_NAMES[i]);
+        }
       }
-      if (c.tags && c.tags.length) meta.appendChild(el("div", "muted", c.tags.join(" ")));
+      if (!cols.length) {
+        const s = el("span");
+        s.style.background = "var(--edge)";
+        strip.appendChild(s);
+      } else {
+        for (const c of cols) {
+          const s = el("span");
+          s.style.background = COLOR_HEX[c] || "var(--edge)";
+          strip.appendChild(s);
+        }
+      }
+      return strip;
+    }
+
+    function classText(classes) {
+      return (classes || []).map((cl) => `${CLASS_ICON[cl] || ""}${cl}`).join("/");
+    }
+
+    function buildDetailView(defId, fieldCard = null, includeArt = true) {
+      const c = cards[defId];
+      const wrap = el("div");
+      if (!c) return wrap;
+
+      const card = el("div", "detail-head-card");
+      card.appendChild(makeColorStrip(fieldCard ? fieldCard.colorMask : c.colors));
+      const inner = el("div", "detail-inner");
+
+      if (includeArt && (showArt || true) && (c.imageUrl || c.thumbUrl)) {
+        if (showArt) {
+          const img = document.createElement("img");
+          img.src = c.imageUrl || c.thumbUrl;
+          img.alt = c.name || c.cardNo;
+          img.className = "detail-art";
+          inner.appendChild(img);
+        }
+      }
+
+      const topRow = el("div", "zone-row");
+      topRow.appendChild(el("span", "g-lv", `Lv${c.level ?? "-"}`));
+      topRow.appendChild(el("span", "badge", c.cardType));
+      if (c.classes.length) topRow.appendChild(el("span", "badge", classText(c.classes)));
+      topRow.appendChild(el("span", "muted", c.cardNo));
+      inner.appendChild(topRow);
+
+      inner.appendChild(el("div", "detail-name", c.name || "カラー"));
+
+      const statRow = el("div", "zone-row");
+      if (c.power !== null && c.power !== undefined) {
+        const curP = fieldCard ? fieldCard.power : c.power;
+        const pBadge = el("span", "badge", `POWER ${curP.toLocaleString()}` + (fieldCard && fieldCard.power !== c.power ? ` (元 ${c.power.toLocaleString()})` : ""));
+        statRow.appendChild(pBadge);
+      }
+      (c.colors || []).forEach((col) => statRow.appendChild(el("span", `badge c-${col}`, col)));
+      inner.appendChild(statRow);
+
+      if (c.tags && c.tags.length) {
+        inner.appendChild(el("div", "muted", c.tags.join("  ")));
+      }
       if (c.limited || c.irisOne) {
-        meta.appendChild(el("div", "err-text", [c.limited, c.irisOne ? "IRIS ONE" : ""].filter(Boolean).join(" / ")));
+        inner.appendChild(el("div", "err-text", [c.limited, c.irisOne ? "IRIS ONE" : ""].filter(Boolean).join(" / ")));
       }
       if (fieldCard) {
         const flags = [fieldCard.rested ? "ヨコ" : "タテ"];
@@ -207,86 +205,68 @@
         if (fieldCard.cantAtk) flags.push("攻撃不可");
         if (fieldCard.cantBlk) flags.push("ブロック不可");
         if (fieldCard.immuneOpp) flags.push("相手効果耐性");
-        meta.appendChild(el("div", "badge", flags.join(" / ")));
+        inner.appendChild(el("div", "badge", flags.join(" / ")));
       }
-      top.appendChild(meta);
-      frag.appendChild(top);
-      frag.appendChild(el("div", "inspector-text", c.text || "（効果テキストなし）"));
-      return frag;
+
+      const txt = el("div", "detail-text");
+      appendFormattedText(txt, c.text);
+      inner.appendChild(txt);
+
+      card.appendChild(inner);
+      wrap.appendChild(card);
+      return wrap;
     }
 
     function updateInspector(defId, fieldCard = null) {
       const box = document.getElementById("inspectorBox");
       box.replaceChildren();
-      box.appendChild(buildCardDetailContent(defId, fieldCard, false));
+      box.appendChild(buildDetailView(defId, fieldCard, true));
+    }
+
+    function openModal(title, contentNode) {
+      document.getElementById("modalTitle").textContent = title;
+      const body = document.getElementById("modalBody");
+      body.replaceChildren();
+      body.appendChild(contentNode);
+      document.getElementById("appModal").classList.add("open");
+    }
+
+    function closeModal() {
+      document.getElementById("appModal").classList.remove("open");
     }
 
     function openCardModal(defId, fieldCard = null) {
       const c = cards[defId];
       if (!c) return;
       updateInspector(defId, fieldCard);
-      document.getElementById("modalTitle").textContent = `${c.name || c.cardNo} [${c.cardNo}]`;
-      const body = document.getElementById("modalBody");
-      body.replaceChildren();
-      body.appendChild(buildCardDetailContent(defId, fieldCard, true));
-      document.getElementById("detailModal").classList.add("open");
+      const wrap = el("div");
+      if (c.imageUrl || c.thumbUrl) {
+        const img = document.createElement("img");
+        img.src = c.imageUrl || c.thumbUrl;
+        img.alt = c.name || c.cardNo;
+        img.className = "detail-art";
+        img.style.marginBottom = "10px";
+        wrap.appendChild(img);
+      }
+      wrap.appendChild(buildDetailView(defId, fieldCard, false));
+      openModal(`${c.name || c.cardNo} [${c.cardNo}]`, wrap);
     }
 
     function openLogModal(pIdx, logDefIds) {
-      document.getElementById("modalTitle").textContent = `P${pIdx + 1} LOG 一覧（${logDefIds.length}枚）`;
-      const body = document.getElementById("modalBody");
-      body.replaceChildren();
+      const wrap = el("div");
       if (!logDefIds.length) {
-        body.appendChild(el("div", "muted", "ログにカードはありません。"));
+        wrap.appendChild(el("div", "muted", "ログにカードはありません。"));
       } else {
-        const wrap = el("div", "hand-row");
+        const row = el("div", "choice-cards");
         for (let i = logDefIds.length - 1; i >= 0; i--) {
           const did = logDefIds[i];
-          const c = cards[did];
-          const cardEl = el("div", "hand-card");
-          const img = document.createElement("img");
-          img.src = c.thumbUrl;
-          img.alt = c.name;
-          cardEl.appendChild(img);
-          cardEl.appendChild(el("div", "", c.name));
-          cardEl.appendChild(el("div", "muted", `Lv${c.level ?? "-"} P${c.power ?? "-"}`));
-          cardEl.addEventListener("mouseenter", () => updateInspector(did));
+          const cardEl = buildCardTile(did, null, []);
           cardEl.addEventListener("click", () => openCardModal(did));
-          wrap.appendChild(cardEl);
+          row.appendChild(cardEl);
         }
-        body.appendChild(wrap);
+        wrap.appendChild(row);
       }
-      document.getElementById("detailModal").classList.add("open");
-    }
-
-    function closeModal() {
-      document.getElementById("detailModal").classList.remove("open");
-    }
-
-    function makeInfoBtn(defId, fieldCard = null) {
-      const b = el("button", "info-btn", "i");
-      b.type = "button";
-      b.title = "効果テキストを表示";
-      b.addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        openCardModal(defId, fieldCard);
-      });
-      return b;
-    }
-
-    function attachInspectHandlers(node, defId, fieldCard = null) {
-      node.addEventListener("mouseenter", () => updateInspector(defId, fieldCard));
-      node.addEventListener("contextmenu", (ev) => {
-        ev.preventDefault();
-        openCardModal(defId, fieldCard);
-      });
-    }
-
-    function doStep(actionIdx, record = true) {
-      if (wasm.step(actionIdx)) {
-        if (record) currentSession.steps.push({ type: "step", idx: actionIdx });
-      }
-      maybeAutoCpu();
+      openModal(`P${pIdx + 1} LOG（${logDefIds.length}枚）`, wrap);
     }
 
     function loadCustomDecks() {
@@ -298,30 +278,132 @@
       }
     }
 
-    function populateDeckSelectors() {
-      const allDecks = [
-        ...decks.map((d, idx) => ({ key: `preset:${idx}`, name: d.name })),
-        ...loadCustomDecks().map((d, idx) => ({ key: `custom:${idx}`, name: `[Custom] ${d.name}` }))
+    function allDeckEntries() {
+      return [
+        ...decks.map((d, idx) => ({ key: `preset:${idx}`, name: d.name, ch: d.channelDefId, cards: d.cards })),
+        ...loadCustomDecks().map((d, idx) => ({ key: `custom:${idx}`, name: `[Custom] ${d.name}`, ch: d.channelDefId, cards: d.cards }))
       ];
-      for (const selId of ["p1Deck", "p2Deck"]) {
-        const sel = document.getElementById(selId);
-        sel.replaceChildren();
-        for (const d of allDecks) {
-          const opt = el("option", "", d.name);
-          opt.value = d.key;
-          sel.appendChild(opt);
-        }
-      }
-      if (allDecks.length > 1) document.getElementById("p2Deck").selectedIndex = 1;
     }
 
-    function resolveSelectedDeck(key) {
-      if (key.startsWith("preset:")) {
-        const d = decks[Number(key.split(":")[1])];
-        return { ch: d.channelDefId, cards: d.cards };
+    function resolveDeck(key) {
+      const list = allDeckEntries();
+      const found = list.find((d) => d.key === key) || list[0];
+      return { ch: found.ch, cards: found.cards, name: found.name };
+    }
+
+    function openDeckModal() {
+      const entries = allDeckEntries();
+      const wrap = el("div");
+
+      const mkSelect = (label, curKey, onChange) => {
+        const row = el("div");
+        row.style.marginBottom = "12px";
+        row.appendChild(el("div", "", label));
+        const sel = document.createElement("select");
+        sel.style.width = "100%";
+        sel.style.marginTop = "4px";
+        for (const d of entries) {
+          const opt = el("option", "", d.name);
+          opt.value = d.key;
+          if (d.key === curKey) opt.selected = true;
+          sel.appendChild(opt);
+        }
+        sel.addEventListener("change", () => onChange(sel.value));
+        row.appendChild(sel);
+        return row;
+      };
+
+      wrap.appendChild(mkSelect("自分（P1）デッキ", selectedP1Key, (v) => { selectedP1Key = v; }));
+      wrap.appendChild(mkSelect("相手（P2）デッキ", selectedP2Key, (v) => { selectedP2Key = v; }));
+
+      const btns = el("div", "zone-row");
+      const applyBtn = el("button", "btn decide", "このデッキで一人回し開始");
+      applyBtn.addEventListener("click", () => {
+        closeModal();
+        startNewGame(Math.floor(Math.random() * 100000));
+      });
+      btns.appendChild(applyBtn);
+      const editLink = el("a", "btn", "Deck ビルダーへ");
+      editLink.href = "./deck.html";
+      btns.appendChild(editLink);
+      wrap.appendChild(btns);
+
+      openModal("デッキ選択", wrap);
+    }
+
+    function openHistoryModal() {
+      const st = wasm.getState(2);
+      const box = el("div", "log-list");
+      for (const line of st.actionLog) {
+        box.appendChild(el("div", "", line));
       }
-      const custom = loadCustomDecks()[Number(key.split(":")[1])];
-      return { ch: custom.channelDefId, cards: custom.cards };
+      openModal(`対戦履歴（${st.actionLog.length}件）`, box);
+    }
+
+    function openMenuModal() {
+      const wrap = el("div");
+      const seedRow = el("div", "zone-row");
+      seedRow.style.marginBottom = "12px";
+      seedRow.appendChild(el("span", "", "シード値:"));
+      const sIn = document.createElement("input");
+      sIn.type = "number";
+      sIn.value = String(currentSeed);
+      sIn.style.width = "110px";
+      seedRow.appendChild(sIn);
+      const sBtn = el("button", "btn primary", "このシードで再開始");
+      sBtn.addEventListener("click", () => {
+        closeModal();
+        startNewGame(Number(sIn.value) || 42);
+      });
+      seedRow.appendChild(sBtn);
+      wrap.appendChild(seedRow);
+
+      const repRow = el("div", "zone-row");
+      const expBtn = el("button", "btn", "リプレイJSON保存");
+      expBtn.addEventListener("click", exportReplay);
+      repRow.appendChild(expBtn);
+
+      const impBtn = el("button", "btn", "リプレイJSON読込・再生");
+      const fIn = document.createElement("input");
+      fIn.type = "file";
+      fIn.accept = ".json,application/json";
+      fIn.style.display = "none";
+      fIn.addEventListener("change", (ev) => {
+        const f = ev.target.files?.[0];
+        if (f) {
+          importReplay(f);
+          closeModal();
+        }
+      });
+      impBtn.addEventListener("click", () => fIn.click());
+      repRow.appendChild(impBtn);
+      repRow.appendChild(fIn);
+      wrap.appendChild(repRow);
+
+      const navRow = el("div", "zone-row");
+      navRow.style.marginTop = "14px";
+      navRow.style.paddingTop = "10px";
+      navRow.style.borderTop = "1px solid var(--line)";
+      const links = [
+        ["Home", "./index.html"],
+        ["Deck", "./deck.html"],
+        ["Catalog", "./cards.html"]
+      ];
+      for (const [label, href] of links) {
+        const a = el("a", "btn sm", label);
+        a.href = href;
+        navRow.appendChild(a);
+      }
+      wrap.appendChild(navRow);
+
+      openModal("設定・リプレイ記録", wrap);
+    }
+
+    function doStep(actionIdx, record = true) {
+      if (wasm.step(actionIdx)) {
+        if (record) currentSession.steps.push({ type: "step", idx: actionIdx });
+      }
+      maybeAutoCpu();
     }
 
     function buildActionIndex(actions) {
@@ -394,317 +476,282 @@
 
     function shortKindTag(a) {
       switch (a.kind) {
-        case "playHand": return "使用";
+        case "playHand": return "使う";
         case "setHand": return "セット";
         case "payCostHand": return "コスト";
         case "replaceHand": return "置換";
-        case "selectHand": return "選択";
-        case "liverMain": return "⚡ 起動";
-        case "attack": return "⚔ 攻撃";
-        case "colorCall": return "🌈 コール";
+        case "selectHand": return "選ぶ";
+        case "liverMain": return "起動";
+        case "attack": return "攻撃";
+        case "colorCall": return "コール";
         case "payCostField": return `コスト(${a.costVal})`;
         case "discardField": return "ログ送り";
-        case "attackTarget": return "🎯 攻撃対象";
-        case "blocker": return "🛡 ブロック";
-        case "cancel": return "中止発動";
-        case "selectField": return "選択";
+        case "attackTarget": return "攻撃対象";
+        case "blocker": return "ブロック";
+        case "cancel": return "中止";
+        case "selectField": return "選ぶ";
         default: return a.label;
       }
     }
 
-    function buildColorAndNijiRow(pIdx, pl, actMap) {
-      const wrap = el("div", "color-line-wrap");
+    function buildCardTile(defId, fieldCard, acts) {
+      const c = cards[defId];
+      const card = el("div", "g-card" + (fieldCard && fieldCard.rested ? " rested" : ""));
+      const isTarget = acts.some((a) => ["attackTarget", "selectField", "discardField", "payCostField", "payCostHand", "replaceHand", "selectHand"].includes(a.kind));
+      if (acts.length > 0) card.classList.add(isTarget ? "is-targetable" : "is-actionable");
 
-      // Color Line (7 numbered card slots)
-      const left = el("div");
-      left.appendChild(el("div", "mat-label", "COLOR LINE"));
-      const clRow = el("div", "color-slots");
-      pl.colorLine.forEach((sl, idx) => {
-        const colAct = actMap.color.get(`${pIdx}:${idx}`);
-        const baseCls = sl.color ? `color-card c-${sl.color}` : "color-card";
-        const chip = el(
-          "button",
-          baseCls + (sl.inNiji ? " in-niji" : "") + (colAct ? " targetable" : "")
-        );
-        chip.type = "button";
-        chip.appendChild(el("span", "slot-num", String(idx + 1)));
-        chip.appendChild(el("span", "", sl.color ? sl.color : "7"));
-        chip.title = colAct ? colAct.label : (sl.inNiji ? "虹エリア移動済" : (sl.faceUp ? `表(${sl.color})` : "裏"));
-        if (colAct) chip.addEventListener("click", () => doStep(colAct.idx));
-        clRow.appendChild(chip);
+      card.appendChild(makeColorStrip(fieldCard ? fieldCard.colorMask : c.colors));
+
+      const infoBtn = el("button", "info-dot", "i");
+      infoBtn.type = "button";
+      infoBtn.title = "効果テキスト";
+      infoBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        openCardModal(defId, fieldCard);
       });
-      left.appendChild(clRow);
-      wrap.appendChild(left);
+      card.appendChild(infoBtn);
 
-      // Niji Area (R O Y G B I V 7-color gauge)
-      const right = el("div");
-      right.appendChild(el("div", "mat-label", `NIJI AREA (${pl.nijiCount}/7)`));
-      const litColors = new Set(pl.colorLine.filter((s) => s.inNiji && s.color).map((s) => s.color));
-      const gauge = el("div", "niji-gauge");
-      COLOR_NAMES.forEach((c) => {
-        const isLit = litColors.has(c);
-        gauge.appendChild(el("span", `niji-pip${isLit ? ` lit c-${c}` : ""}`, c));
+      card.addEventListener("mouseenter", () => updateInspector(defId, fieldCard));
+      card.addEventListener("contextmenu", (ev) => {
+        ev.preventDefault();
+        openCardModal(defId, fieldCard);
       });
-      right.appendChild(gauge);
-      wrap.appendChild(right);
 
-      return wrap;
+      const inner = el("div", "g-card-inner");
+      const top = el("div", "g-top");
+      top.appendChild(el("span", "g-lv", c.level !== null && c.level !== undefined ? `Lv${c.level}` : c.cardType.slice(0, 2)));
+      top.appendChild(el("span", "g-class", classText(c.classes)));
+      inner.appendChild(top);
+
+      if (showArt && c.thumbUrl) {
+        const img = document.createElement("img");
+        img.src = c.thumbUrl;
+        img.alt = c.name;
+        img.className = "g-art";
+        img.loading = "lazy";
+        inner.appendChild(img);
+      }
+
+      inner.appendChild(el("div", "g-name", c.name || "カラー"));
+      if (c.tags && c.tags.length) {
+        inner.appendChild(el("div", "g-tags", c.tags.join(" ")));
+      }
+
+      if (fieldCard) {
+        const flags = [];
+        if (fieldCard.frozen) flags.push("凍結");
+        if (fieldCard.cantCC) flags.push("CC不可");
+        if (fieldCard.cantAtk) flags.push("攻撃不可");
+        if (fieldCard.cantBlk) flags.push("Blk不可");
+        if (fieldCard.immuneOpp) flags.push("耐性");
+        if (flags.length) inner.appendChild(el("div", "g-flags", flags.join(" / ")));
+      }
+
+      const foot = el("div", "g-foot");
+      if (fieldCard) {
+        const pCls = fieldCard.power > (c.power || 0) ? "g-power buffed" : (fieldCard.power < (c.power || 0) ? "g-power debuffed" : "g-power");
+        foot.appendChild(el("span", pCls, fieldCard.power.toLocaleString()));
+        foot.appendChild(el("span", "g-state-pill", fieldCard.rested ? "ヨコ" : "タテ"));
+      } else if (c.power !== null && c.power !== undefined) {
+        foot.appendChild(el("span", "g-power", c.power.toLocaleString()));
+        foot.appendChild(el("span", "g-state-pill", c.cardType.slice(0, 3)));
+      } else {
+        foot.appendChild(el("span", "muted", c.cardType));
+      }
+      inner.appendChild(foot);
+      card.appendChild(inner);
+
+      if (acts.length === 1) {
+        card.appendChild(el("div", "act-banner", shortKindTag(acts[0])));
+        card.addEventListener("click", () => doStep(acts[0].idx));
+      } else if (acts.length >= 2) {
+        const bar = el("div", "inline-acts");
+        for (const a of acts) {
+          const cls = a.kind === "attack" ? "atk" : (a.kind === "colorCall" ? "cc" : "act");
+          const mb = el("button", cls, shortKindTag(a));
+          mb.type = "button";
+          mb.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            doStep(a.idx);
+          });
+          bar.appendChild(mb);
+        }
+        card.appendChild(bar);
+        card.addEventListener("click", () => openCardModal(defId, fieldCard));
+      } else {
+        card.addEventListener("click", () => openCardModal(defId, fieldCard));
+      }
+
+      return card;
     }
 
-    function buildPlaymatBody(pIdx, pl, actMap) {
-      const body = el("div", "mat-body");
+    function buildColorBand(pIdx, pl, actMap) {
+      const band = el("div", "color-band");
 
-      // 5-slot FIELD
-      const fieldWrap = el("div");
-      fieldWrap.appendChild(el("div", "mat-label", "FIELD"));
-      const fgrid = el("div", "field-grid");
+      const cRow = el("div", "cslot-row");
+      pl.colorLine.forEach((sl, idx) => {
+        const colAct = actMap.color.get(`${pIdx}:${idx}`);
+        const cls = "cslot" + (sl.color ? ` c-${sl.color}` : "") + (sl.inNiji ? " in-niji" : "") + (colAct ? " is-targetable" : "");
+        const btn = el("button", cls);
+        btn.type = "button";
+        btn.appendChild(el("span", "cslot-num", String(idx + 1)));
+        btn.appendChild(el("span", "", sl.color ? sl.color : "7"));
+        btn.title = colAct ? colAct.label : (sl.inNiji ? "にじ済" : (sl.faceUp ? `表(${sl.color})` : "裏"));
+        if (colAct) btn.addEventListener("click", () => doStep(colAct.idx));
+        cRow.appendChild(btn);
+      });
+      band.appendChild(cRow);
+
+      const niji = el("div", "niji-strip");
+      const lit = new Set(pl.colorLine.filter((s) => s.inNiji && s.color).map((s) => s.color));
+      COLOR_NAMES.forEach((col) => {
+        const isLit = lit.has(col);
+        niji.appendChild(el("span", `niji-dot${isLit ? ` lit c-${col}` : ""}`, col));
+      });
+      niji.appendChild(el("span", "badge", `${pl.nijiCount}/7`));
+      band.appendChild(niji);
+
+      return band;
+    }
+
+    function buildSeatGrid(pIdx, pl, actMap) {
+      const grid = el("div", "seat-grid");
+
+      // 5 Field slots
+      const fRow = el("div", "field-row");
       for (let i = 0; i < 5; i++) {
         const fc = pl.field[i];
-        const slot = el("div", "card-slot" + (!fc ? " empty" : ""));
         if (!fc) {
-          slot.appendChild(el("div", "", `FIELD ${i + 1}`));
+          fRow.appendChild(el("div", "g-card empty", `FIELD ${i + 1}`));
         } else {
-          if (fc.rested) slot.classList.add("rested");
-          const c = cards[fc.defId];
           const fActs = actMap.field.get(`${pIdx}:${fc.uid}`) || [];
-          const isTarget = fActs.some((a) => ["attackTarget", "selectField", "discardField", "payCostField"].includes(a.kind));
-          if (fActs.length > 0) slot.classList.add(isTarget ? "targetable" : "playable");
-
-          slot.appendChild(makeInfoBtn(fc.defId, fc));
-          attachInspectHandlers(slot, fc.defId, fc);
-
-          const imgWrap = el("div", "img-wrap");
-          const img = document.createElement("img");
-          img.src = c.thumbUrl;
-          img.alt = c.name;
-          img.loading = "lazy";
-          imgWrap.appendChild(img);
-          slot.appendChild(imgWrap);
-
-          const info = el("div");
-          info.appendChild(el("div", "", `${c.name}`));
-          info.appendChild(el("div", "muted", `Lv${c.level} | P ${fc.power.toLocaleString()} [${fc.rested ? "ヨコ" : "タテ"}]`));
-          info.appendChild(colorBadges(fc.colorMask));
-
-          const flags = [];
-          if (fc.frozen) flags.push("凍結");
-          if (fc.cantCC) flags.push("CC不可");
-          if (fc.cantAtk) flags.push("攻撃不可");
-          if (fc.cantBlk) flags.push("Blk不可");
-          if (fc.immuneOpp) flags.push("耐性");
-          if (flags.length) info.appendChild(el("div", "err-text", flags.join("/")));
-          slot.appendChild(info);
-
-          if (fActs.length === 1) {
-            slot.appendChild(el("div", "action-tag", shortKindTag(fActs[0])));
-            slot.addEventListener("click", () => doStep(fActs[0].idx));
-          } else if (fActs.length >= 2) {
-            const arow = el("div", "card-act-row");
-            for (const a of fActs) {
-              const cls = a.kind === "attack" ? "mini-btn atk" : (a.kind === "colorCall" ? "mini-btn cc" : "mini-btn");
-              const mb = el("button", cls, shortKindTag(a));
-              mb.type = "button";
-              mb.addEventListener("click", (ev) => {
-                ev.stopPropagation();
-                doStep(a.idx);
-              });
-              arow.appendChild(mb);
-            }
-            slot.appendChild(arow);
-            slot.addEventListener("click", () => openCardModal(fc.defId, fc));
-          } else {
-            slot.style.cursor = "pointer";
-            slot.addEventListener("click", () => openCardModal(fc.defId, fc));
-          }
+          fRow.appendChild(buildCardTile(fc.defId, fc, fActs));
         }
-        fgrid.appendChild(slot);
       }
-      fieldWrap.appendChild(fgrid);
-      body.appendChild(fieldWrap);
+      grid.appendChild(fRow);
 
-      // Side Zones: SET / CHANNEL / STAGE / DECK / LOG
-      const sideWrap = el("div");
-      sideWrap.appendChild(el("div", "mat-label", "ZONES"));
-      const side = el("div", "side-zones");
+      // Right 4 compact zone tiles: CH / STAGE / SET / DECK+LOG
+      const piles = el("div", "piles-grid");
 
       // 1. CHANNEL
       const ch = cards[pl.channelDefId];
       const chAct = actMap.channel.get(pIdx);
-      const chTile = el("div", "zone-tile" + (chAct ? " playable" : ""));
-      chTile.appendChild(makeInfoBtn(pl.channelDefId));
-      attachInspectHandlers(chTile, pl.channelDefId);
-      const chHead = el("div", "zt-head");
-      chHead.appendChild(el("span", "", "CHANNEL"));
-      chHead.appendChild(el("span", "", `下 ${pl.channelUnderCount}`));
-      chTile.appendChild(chHead);
-      const chImg = document.createElement("img");
-      chImg.src = ch.thumbUrl;
-      chImg.alt = ch.name;
-      chTile.appendChild(chImg);
-      chTile.appendChild(el("div", "", `${ch.name}`));
-      if (chAct) chTile.appendChild(el("div", "action-tag", "⚡ 起動可"));
-      chTile.addEventListener("click", () => {
-        if (chAct) doStep(chAct.idx);
-        else openCardModal(pl.channelDefId);
-      });
-      side.appendChild(chTile);
+      const chTile = el("div", "pile-tile" + (chAct ? " is-actionable" : ""));
+      const chK = el("div", "pile-k");
+      chK.appendChild(el("span", "", "CHANNEL"));
+      chK.appendChild(el("span", "", `下${pl.channelUnderCount}`));
+      chTile.appendChild(chK);
+      chTile.appendChild(el("div", "pile-v", ch.name));
+      if (chAct) chTile.appendChild(el("div", "act-banner", "起動可"));
+      chTile.addEventListener("mouseenter", () => updateInspector(pl.channelDefId));
+      chTile.addEventListener("contextmenu", (ev) => { ev.preventDefault(); openCardModal(pl.channelDefId); });
+      chTile.addEventListener("click", () => chAct ? doStep(chAct.idx) : openCardModal(pl.channelDefId));
+      piles.appendChild(chTile);
 
       // 2. STAGE
       const stAct = actMap.stage.get(pIdx);
-      const stTile = el("div", "zone-tile" + (stAct ? " playable" : ""));
-      const stHead = el("div", "zt-head");
-      stHead.appendChild(el("span", "", "STAGE"));
-      stHead.appendChild(el("span", "", pl.stage ? `下 ${pl.stage.underCount}` : "空"));
-      stTile.appendChild(stHead);
+      const stTile = el("div", "pile-tile" + (stAct ? " is-actionable" : ""));
+      const stK = el("div", "pile-k");
+      stK.appendChild(el("span", "", "STAGE"));
+      stK.appendChild(el("span", "", pl.stage ? `下${pl.stage.underCount}` : "空"));
+      stTile.appendChild(stK);
       if (pl.stage) {
         const stc = cards[pl.stage.defId];
-        stTile.appendChild(makeInfoBtn(pl.stage.defId));
-        attachInspectHandlers(stTile, pl.stage.defId);
-        const stImg = document.createElement("img");
-        stImg.src = stc.thumbUrl;
-        stImg.alt = stc.name;
-        stTile.appendChild(stImg);
-        stTile.appendChild(el("div", "", stc.name));
-        if (stAct) stTile.appendChild(el("div", "action-tag", "⚡ 起動可"));
-        stTile.addEventListener("click", () => {
-          if (stAct) doStep(stAct.idx);
-          else openCardModal(pl.stage.defId);
-        });
+        stTile.appendChild(el("div", "pile-v", stc.name));
+        if (stAct) stTile.appendChild(el("div", "act-banner", "起動可"));
+        stTile.addEventListener("mouseenter", () => updateInspector(pl.stage.defId));
+        stTile.addEventListener("click", () => stAct ? doStep(stAct.idx) : openCardModal(pl.stage.defId));
       } else {
         stTile.appendChild(el("div", "muted", "なし"));
       }
-      side.appendChild(stTile);
+      piles.appendChild(stTile);
 
-      // 3. SET AREA
+      // 3. SET
       const setAct = actMap.playSet.get(pIdx);
-      const setTile = el("div", "zone-tile" + (setAct ? " playable" : ""));
-      const setHead = el("div", "zt-head");
-      setHead.appendChild(el("span", "", "SET AREA"));
-      setHead.appendChild(el("span", "", pl.hasSet ? "1枚" : "0"));
-      setTile.appendChild(setHead);
+      const setTile = el("div", "pile-tile" + (setAct ? " is-actionable" : ""));
+      const setK = el("div", "pile-k");
+      setK.appendChild(el("span", "", "SET"));
+      setK.appendChild(el("span", "", pl.hasSet ? "1" : "0"));
+      setTile.appendChild(setK);
       if (pl.hasSet && pl.setDefId !== null) {
-        const sc = cards[pl.setDefId];
-        setTile.appendChild(makeInfoBtn(pl.setDefId));
-        attachInspectHandlers(setTile, pl.setDefId);
-        const scImg = document.createElement("img");
-        scImg.src = sc.thumbUrl;
-        scImg.alt = sc.name;
-        setTile.appendChild(scImg);
-        setTile.appendChild(el("div", "", sc.name));
+        setTile.appendChild(el("div", "pile-v", cards[pl.setDefId].name));
+        setTile.addEventListener("mouseenter", () => updateInspector(pl.setDefId));
       } else {
-        setTile.appendChild(el("div", "muted", pl.hasSet ? "裏向き 1枚" : "なし"));
+        setTile.appendChild(el("div", "muted", pl.hasSet ? "裏1枚" : "なし"));
       }
-      if (setAct) setTile.appendChild(el("div", "action-tag", "使用可"));
+      if (setAct) setTile.appendChild(el("div", "act-banner", "使う"));
       setTile.addEventListener("click", () => {
         if (setAct) doStep(setAct.idx);
         else if (pl.setDefId !== null) openCardModal(pl.setDefId);
       });
-      side.appendChild(setTile);
+      piles.appendChild(setTile);
 
-      // 4. DECK & LOG combined tile stack
-      const dlTile = el("div", "zone-tile");
-      const dlHead = el("div", "zt-head");
-      dlHead.appendChild(el("span", "", `DECK ${pl.deckCount}`));
-      dlHead.appendChild(el("span", "", `LOG ${pl.log.length}`));
-      dlTile.appendChild(dlHead);
-      if (pl.log.length > 0) {
-        const topLogId = pl.log[pl.log.length - 1];
-        const lc = cards[topLogId];
-        attachInspectHandlers(dlTile, topLogId);
-        const lImg = document.createElement("img");
-        lImg.src = lc.thumbUrl;
-        lImg.alt = lc.name;
-        dlTile.appendChild(lImg);
-      } else {
-        dlTile.appendChild(el("div", "muted", "LOG 空"));
-      }
-      dlTile.appendChild(el("div", "badge", `LOG 一覧 (${pl.log.length})`));
+      // 4. DECK / LOG
+      const dlTile = el("div", "pile-tile");
+      const dlK = el("div", "pile-k");
+      dlK.appendChild(el("span", "", `山札 ${pl.deckCount}`));
+      dlK.appendChild(el("span", "", `LOG ${pl.log.length}`));
+      dlTile.appendChild(dlK);
+      dlTile.appendChild(el("div", "pile-v", pl.log.length ? `最新: ${cards[pl.log[pl.log.length - 1]].name}` : "LOG 空"));
+      dlTile.appendChild(el("div", "muted", "クリックでLOG一覧"));
       dlTile.addEventListener("click", () => openLogModal(pIdx, pl.log));
-      side.appendChild(dlTile);
+      piles.appendChild(dlTile);
 
-      sideWrap.appendChild(side);
-      body.appendChild(sideWrap);
-      return body;
+      grid.appendChild(piles);
+      return grid;
     }
 
-    function renderPlayer(containerId, pIdx, state, actMap, isTop) {
+    function renderSeat(containerId, pIdx, state, actMap, isTop) {
       const root = document.getElementById(containerId);
       root.replaceChildren();
       const pl = state.players[pIdx];
-      root.className = "mat-half" + (state.turnPlayer === pIdx ? " active-turn" : "");
+      root.className = `seat-half ${isTop ? "theirs" : "mine"}${state.turnPlayer === pIdx ? " active-turn" : ""}`;
 
+      // Header row
+      const meta = el("div", "seat-meta");
+      const left = el("div", "seat-id");
+      left.appendChild(el("span", `seat-tag ${isTop ? "theirs" : "mine"}`, isTop ? "P2 / 相手" : "P1 / 自分"));
       const ch = cards[pl.channelDefId];
-      const hdr = el("div", "mat-header");
-      const title = el("div", "toolbar-group");
-      title.appendChild(el("strong", "", `P${pIdx + 1} — ${ch.name} (${ch.classes.join("/")})`));
-      title.appendChild(el("span", "badge", `山札 ${pl.deckCount}`));
-      title.appendChild(el("span", "badge", `手札 ${pl.handCount}`));
-      title.appendChild(el("span", "badge", `ログ ${pl.log.length}`));
-      hdr.appendChild(title);
-      root.appendChild(hdr);
+      left.appendChild(el("strong", "", `${ch.name} (${classText(ch.classes)})`));
+      meta.appendChild(left);
 
-      const colorNiji = buildColorAndNijiRow(pIdx, pl, actMap);
+      const right = el("div", "hud-group");
+      if (isTop && !pl.hand) {
+        const fh = el("div", "farhand");
+        for (let i = 0; i < Math.min(pl.handCount, 12); i++) fh.appendChild(el("span", "farhand-pip"));
+        right.appendChild(fh);
+      }
+      right.appendChild(el("span", "badge", `手札 ${pl.handCount}`));
+      right.appendChild(el("span", "badge", `山札 ${pl.deckCount}`));
+      meta.appendChild(right);
+
+      const colorBand = buildColorBand(pIdx, pl, actMap);
+      const seatGrid = buildSeatGrid(pIdx, pl, actMap);
 
       if (isTop) {
-        if (showOppFull) {
-          root.appendChild(buildPlaymatBody(pIdx, pl, actMap));
+        root.appendChild(meta);
+        if (pl.hand) {
+          const oh = el("div", "openhand");
+          pl.hand.forEach((did, hIdx) => {
+            const hActs = actMap.hand.get(`${pIdx}:${hIdx}`) || [];
+            oh.appendChild(buildCardTile(did, null, hActs));
+          });
+          root.appendChild(oh);
         }
-        // Opponent's Color Line sits closest to center divider
-        colorNiji.style.marginTop = showOppFull ? "8px" : "0";
-        colorNiji.style.marginBottom = "0";
-        root.appendChild(colorNiji);
+        root.appendChild(seatGrid);
+        root.appendChild(colorBand);
       } else {
-        // Player's Color Line sits closest to center divider
-        root.appendChild(colorNiji);
-        root.appendChild(buildPlaymatBody(pIdx, pl, actMap));
-      }
-
-      // Hand Dock (shown when visible in current perspective)
-      if (pl.hand && (!isTop || showOppFull)) {
-        const dock = el("div", "hand-dock");
-        dock.appendChild(el("div", "mat-label", `HAND 手札 (${pl.hand.length})`));
-        const hrow = el("div", "hand-row");
-        pl.hand.forEach((did, hIdx) => {
-          const c = cards[did];
-          const hActs = actMap.hand.get(`${pIdx}:${hIdx}`) || [];
-          const hc = el("div", "hand-card");
-          if (hActs.length > 0) {
-            const isCost = hActs.some((a) => ["payCostHand", "replaceHand", "selectHand"].includes(a.kind));
-            hc.classList.add(isCost ? "targetable" : "playable");
-          }
-          hc.appendChild(makeInfoBtn(did));
-          attachInspectHandlers(hc, did);
-
-          const img = document.createElement("img");
-          img.src = c.thumbUrl;
-          img.alt = c.name;
-          img.loading = "lazy";
-          hc.appendChild(img);
-          hc.appendChild(el("div", "", c.name));
-          hc.appendChild(el("div", "muted", `Lv${c.level ?? "-"} ${c.power ? "P" + c.power : c.cardType}`));
-
-          if (hActs.length === 1) {
-            hc.appendChild(el("div", "action-tag", shortKindTag(hActs[0])));
-            hc.addEventListener("click", () => doStep(hActs[0].idx));
-          } else if (hActs.length >= 2) {
-            const arow = el("div", "card-act-row");
-            for (const a of hActs) {
-              const mb = el("button", "mini-btn", shortKindTag(a));
-              mb.type = "button";
-              mb.addEventListener("click", (ev) => {
-                ev.stopPropagation();
-                doStep(a.idx);
-              });
-              arow.appendChild(mb);
-            }
-            hc.appendChild(arow);
-          } else {
-            hc.addEventListener("click", () => openCardModal(did));
-          }
-          hrow.appendChild(hc);
-        });
-        dock.appendChild(hrow);
-        root.appendChild(dock);
+        root.appendChild(colorBand);
+        root.appendChild(seatGrid);
+        root.appendChild(meta);
+        if (pl.hand) {
+          const oh = el("div", "openhand");
+          pl.hand.forEach((did, hIdx) => {
+            const hActs = actMap.hand.get(`${pIdx}:${hIdx}`) || [];
+            oh.appendChild(buildCardTile(did, null, hActs));
+          });
+          root.appendChild(oh);
+        }
       }
     }
 
@@ -712,15 +759,12 @@
       const stepsEl = document.getElementById("phaseSteps");
       stepsEl.replaceChildren();
       for (const ph of PHASES) {
-        const active = state.phase === ph.key;
-        stepsEl.appendChild(el("span", "phase-pill" + (active ? " active" : ""), ph.label));
+        stepsEl.appendChild(el("span", "ppill" + (state.phase === ph.key ? " active" : ""), ph.label));
       }
       document.getElementById("turnBadge").textContent =
         state.winner !== null
-          ? `決着: P${state.winner + 1} 勝利`
+          ? `決着: ${state.winReason}`
           : `Turn ${state.turnNumber} | P${state.turnPlayer + 1}`;
-      document.getElementById("statusBadge").textContent =
-        state.winner !== null ? state.winReason : `操作中: P${state.decisionPlayer + 1}`;
 
       const nextBtn = document.getElementById("nextPhaseBtn");
       if (actMap.nextPhase) {
@@ -738,8 +782,9 @@
       const abox = document.getElementById("actionsBox");
       abox.replaceChildren();
       for (const a of actMap.general) {
-        const isPrimary = ["mulliganKeep", "yes"].includes(a.kind);
-        const b = el("button", "btn" + (isPrimary ? " primary" : ""), a.label);
+        const cls = ["mulliganKeep", "yes"].includes(a.kind) ? "btn sm decide" : "btn sm";
+        const b = el("button", cls, a.label);
+        b.type = "button";
         b.addEventListener("click", () => doStep(a.idx));
         abox.appendChild(b);
       }
@@ -747,49 +792,31 @@
       const vBox = document.getElementById("visualChoices");
       vBox.replaceChildren();
       for (const a of actMap.visualCards) {
-        const c = cards[a.defId];
-        if (!c) {
-          const b = el("button", "btn", a.label);
+        if (cards[a.defId]) {
+          vBox.appendChild(buildCardTile(a.defId, null, [a]));
+        } else {
+          const b = el("button", "btn sm", a.label);
+          b.type = "button";
           b.addEventListener("click", () => doStep(a.idx));
           vBox.appendChild(b);
-          continue;
         }
-        const vc = el("div", "hand-card playable");
-        vc.appendChild(makeInfoBtn(a.defId));
-        attachInspectHandlers(vc, a.defId);
-        const img = document.createElement("img");
-        img.src = c.thumbUrl;
-        img.alt = c.name;
-        vc.appendChild(img);
-        vc.appendChild(el("div", "", c.name));
-        vc.appendChild(el("div", "action-tag", a.kind === "selectTrigger" ? "誘発解決" : "選択"));
-        vc.addEventListener("click", () => doStep(a.idx));
-        vBox.appendChild(vc);
       }
     }
 
     function render() {
-      const persp = Number(document.getElementById("perspSel").value);
+      const persp = soloMode === "solo" ? 2 : 0;
       const state = wasm.getState(persp);
       const actions = wasm.getLegalActions();
       const actMap = buildActionIndex(actions);
 
       document.getElementById("undoBtn").disabled = !state.canUndo;
       renderPhaseBar(state, actMap);
-      renderPlayer("p2Zone", 1, state, actMap, true);
-      renderPlayer("p1Zone", 0, state, actMap, false);
-
-      const lbox = document.getElementById("logBox");
-      lbox.replaceChildren();
-      for (const line of state.actionLog) {
-        lbox.appendChild(el("div", "", line));
-      }
-      lbox.scrollTop = lbox.scrollHeight;
+      renderSeat("p2Zone", 1, state, actMap, true);
+      renderSeat("p1Zone", 0, state, actMap, false);
     }
 
     function maybeAutoCpu() {
-      const mode = document.getElementById("modeSel").value;
-      if (mode === "cpu") {
+      if (soloMode === "cpu") {
         let guard = 0;
         while (guard++ < 30) {
           const st = wasm.getState(2);
@@ -801,16 +828,16 @@
       render();
     }
 
-    function startNewGame(customSeed = null) {
-      const seed = customSeed !== null ? customSeed : (Number(document.getElementById("seedInput").value) || 42);
-      const d1 = resolveSelectedDeck(document.getElementById("p1Deck").value);
-      const d2 = resolveSelectedDeck(document.getElementById("p2Deck").value);
+    function startNewGame(seed = currentSeed) {
+      currentSeed = seed;
+      const d1 = resolveDeck(selectedP1Key);
+      const d2 = resolveDeck(selectedP2Key);
       const ok = wasm.initCustom(seed, d1.ch, d1.cards, d2.ch, d2.cards);
       if (!ok) {
         alert("デッキの初期化に失敗しました（構築ルール違反）。");
         return;
       }
-      currentSession = { seed, p1: d1, p2: d2, steps: [] };
+      currentSession = { seed, p1: { ch: d1.ch, cards: d1.cards }, p2: { ch: d2.ch, cards: d2.cards }, steps: [] };
       maybeAutoCpu();
     }
 
@@ -818,7 +845,7 @@
       const blob = new Blob([JSON.stringify(currentSession, null, 2)], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `replay_seed_${currentSession.seed}.json`;
+      a.download = `solo_replay_${currentSession.seed}.json`;
       a.click();
       URL.revokeObjectURL(a.href);
     }
@@ -832,13 +859,13 @@
             alert("リプレイのデッキ初期化に失敗しました。");
             return;
           }
+          currentSeed = data.seed;
           currentSession = { seed: data.seed, p1: data.p1, p2: data.p2, steps: [] };
           for (const st of data.steps || []) {
             if (st.type === "ai") wasm.stepAi();
             else wasm.step(st.idx);
             currentSession.steps.push(st);
           }
-          document.getElementById("replayStatus").textContent = `リプレイ復元完了（${currentSession.steps.length}手）`;
           render();
         } catch (e) {
           alert(`リプレイ読込エラー: ${e.message}`);
@@ -847,20 +874,7 @@
       reader.readAsText(file);
     }
 
-    function setupTabs() {
-      const btns = document.querySelectorAll(".tab-btn");
-      btns.forEach((btn) => {
-        btn.addEventListener("click", () => {
-          btns.forEach((b) => b.classList.remove("active"));
-          document.querySelectorAll(".tab-pane").forEach((p) => p.classList.remove("active"));
-          btn.classList.add("active");
-          document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
-        });
-      });
-    }
-
     async function boot() {
-      setupTabs();
       const [cardsResp, decksResp, wasmInst] = await Promise.all([
         fetch("./data/cards.json").then((r) => r.json()),
         fetch("./data/decks.json").then((r) => r.json()),
@@ -869,16 +883,22 @@
       cards = cardsResp;
       decks = decksResp;
       wasm = wasmInst;
-      populateDeckSelectors();
 
-      document.getElementById("startBtn").addEventListener("click", () => {
-        const nextSeed = Math.floor(Math.random() * 100000);
-        document.getElementById("seedInput").value = String(nextSeed);
-        startNewGame(nextSeed);
+      document.getElementById("modeAiBtn").addEventListener("click", () => {
+        soloMode = "cpu";
+        document.getElementById("modeAiBtn").classList.add("active");
+        document.getElementById("modeSoloBtn").classList.remove("active");
+        maybeAutoCpu();
       });
-      document.getElementById("resetBtn").addEventListener("click", () => startNewGame());
-      document.getElementById("applyNewBtn").addEventListener("click", () => startNewGame());
-      document.getElementById("perspSel").addEventListener("change", render);
+      document.getElementById("modeSoloBtn").addEventListener("click", () => {
+        soloMode = "solo";
+        document.getElementById("modeSoloBtn").classList.add("active");
+        document.getElementById("modeAiBtn").classList.remove("active");
+        render();
+      });
+      document.getElementById("rerollBtn").addEventListener("click", () => {
+        startNewGame(Math.floor(Math.random() * 100000));
+      });
       document.getElementById("undoBtn").addEventListener("click", () => {
         if (wasm.undo()) currentSession.steps.pop();
         render();
@@ -887,30 +907,26 @@
         if (wasm.stepAi()) currentSession.steps.push({ type: "ai" });
         render();
       });
-      document.getElementById("toggleOppBtn").addEventListener("click", (ev) => {
-        showOppFull = !showOppFull;
-        ev.currentTarget.textContent = `相手の全フィールドを表示: ${showOppFull ? "ON" : "OFF"}`;
+      document.getElementById("artToggleBtn").addEventListener("click", (ev) => {
+        showArt = !showArt;
+        ev.currentTarget.textContent = `画像: ${showArt ? "ON" : "OFF"}`;
         render();
       });
-      document.getElementById("exportReplayBtn").addEventListener("click", exportReplay);
-      document.getElementById("importReplayBtn").addEventListener("click", () => {
-        document.getElementById("replayFileInput").click();
-      });
-      document.getElementById("replayFileInput").addEventListener("change", (ev) => {
-        const f = ev.target.files?.[0];
-        if (f) importReplay(f);
-      });
+      document.getElementById("deckModalBtn").addEventListener("click", openDeckModal);
+      document.getElementById("historyModalBtn").addEventListener("click", openHistoryModal);
+      document.getElementById("menuModalBtn").addEventListener("click", openMenuModal);
       document.getElementById("modalCloseBtn").addEventListener("click", closeModal);
-      document.getElementById("detailModal").addEventListener("click", (ev) => {
-        if (ev.target.id === "detailModal") closeModal();
+      document.getElementById("appModal").addEventListener("click", (ev) => {
+        if (ev.target.id === "appModal") closeModal();
       });
       document.addEventListener("keydown", (ev) => {
         if (ev.key === "Escape") closeModal();
       });
-      startNewGame();
+
+      startNewGame(42);
     }
     boot().catch((e) => {
-      document.getElementById("statusBadge").textContent = `初期化エラー: ${e.message}`;
+      document.getElementById("promptBar").textContent = `初期化エラー: ${e.message}`;
     });
   </script>
 </body>

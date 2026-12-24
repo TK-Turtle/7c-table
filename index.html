@@ -9,7 +9,7 @@
 </head>
 <body>
   <div class="rainbow-bar"></div>
-  <header>
+  <header class="site-header">
     <h1>7C Sim</h1>
     <nav>
       <a href="./index.html" class="active">Home</a>
@@ -18,31 +18,31 @@
       <a href="./cards.html">Catalog</a>
     </nav>
   </header>
-  <main>
+  <main class="page-wrap">
     <section class="panel">
-      <h2>WASM Board Simulator</h2>
+      <h2 style="margin-top:0">一人回し &amp; デッキ調整ツール</h2>
       <p class="muted">
-        ブラウザ上で動作するローカル対戦・デッキ検証・データ閲覧ツールです。盤面のカードを直接クリックして操作でき、ホバーまたは ⓘ ボタンで効果テキストを確認できます。
+        登録不要・ローカル完結で動作する自動ルール処理対応の一人回しツールです。vs AI モードと両面手動モードを 1 クリックで切り替えられ、初手引き直し・Undo・カード効果確認・デッキ構築検証に対応しています。
       </p>
       <div class="zone-row">
-        <a class="btn primary" href="./battle.html">Battle を開く</a>
-        <a class="btn" href="./deck.html">Deck を作成</a>
-        <a class="btn" href="./cards.html">Catalog を閲覧</a>
+        <a class="btn decide" href="./battle.html">一人回しを始める</a>
+        <a class="btn" href="./deck.html">デッキを組む</a>
+        <a class="btn" href="./cards.html">カード・Q&amp;A一覧</a>
       </div>
     </section>
 
     <section class="grid-3">
       <div class="panel">
-        <h3>Battle</h3>
-        <p class="muted">手札・場・カラー枠の直接クリック操作、カード効果テキストのリアルタイム確認、vs CPU / 2P 切替、Undo に対応。</p>
+        <h3 style="margin-top:0">一人回し（vs AI / 両面手動）</h3>
+        <p class="muted">盤面のカードを直接クリックして操作。ホバーや右クリック / i ボタンで効果テキストを即確認できます。</p>
       </div>
       <div class="panel">
-        <h3>Deck</h3>
-        <p class="muted">50枚構成・クラス一致・枚数上限などの構築ルールをリアルタイム検証し、ローカル保存して対戦に使用可能。</p>
+        <h3 style="margin-top:0">デッキビルダー</h3>
+        <p class="muted">50枚・クラス一致・枚数上限などの構築ルールをリアルタイム検証し、ローカル保存してそのまま一人回し可能。</p>
       </div>
       <div class="panel">
-        <h3>Catalog</h3>
-        <p class="muted">収録カードとルールQ&amp;Aを属性・色・種別・キーワードで横断検索。</p>
+        <h3 style="margin-top:0">カード &amp; Q&amp;A 一覧</h3>
+        <p class="muted">収録カードと Q&amp;A を属性・色・種別・テキストで横断検索。</p>
       </div>
     </section>
   </main>
