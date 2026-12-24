@@ -1272,8 +1272,10 @@
       });
 
       startNewGame(42);
-      const urlRoom = new URLSearchParams(location.search).get("room");
+      const qParams = new URLSearchParams(location.search);
+      const urlRoom = qParams.get("room");
       if (urlRoom) openP2pModal(urlRoom);
+      else if (qParams.get("p2p") === "host") openP2pModal("");
     }
     boot().catch((e) => {
       document.getElementById("promptBar").textContent = `初期化エラー: ${e.message}`;

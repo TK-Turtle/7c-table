@@ -22,25 +22,40 @@
   </header>
   <main class="page-wrap">
     <section class="panel">
-      <h2 style="margin-top:0">一人回し &amp; デッキ調整ツール</h2>
+      <h2 style="margin-top:0">一人回し &amp; オンライン対戦ツール</h2>
       <p class="muted">
-        登録不要・ローカル完結で動作する自動ルール処理対応の一人回しツールです。vs AI モードと両面手動モードを 1 クリックで切り替えられ、初手引き直し・Undo・カード効果確認・デッキ構築検証に対応しています。
+        登録不要・自動ルール処理対応の一人回し＆オンライン対戦ツールです。初手引き直し・Undo・カード効果表示・デッキコード共有・WebRTC P2P対戦に対応しています。
       </p>
       <div class="zone-row">
         <a class="btn decide" href="./battle.html">一人回しを始める</a>
+        <a class="btn primary" href="./battle.html?p2p=host">オンライン部屋を建てる</a>
         <a class="btn" href="./deck.html">デッキを組む</a>
         <a class="btn" href="./cards.html">カード・Q&amp;A一覧</a>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h3 style="margin-top:0">オンライン対戦（WebRTC P2P・ポート開放不要）</h3>
+      <p class="muted" style="margin-bottom:10px">
+        ホストが部屋を建てて招待URLまたはルームIDを共有するだけで、ブラウザ同士でそのまま対戦できます。
+      </p>
+      <div class="zone-row" style="align-items:stretch">
+        <a class="btn decide" href="./battle.html?p2p=host">部屋を建てる（ホスト / P1）</a>
+        <form id="joinRoomForm" class="hud-group" style="flex:1;min-width:240px">
+          <input id="joinRoomInput" type="text" placeholder="ルームID (例: 7c-a1b2c3d4e5f60708)" style="flex:1" required />
+          <button class="btn primary" type="submit">部屋に参加（P2）</button>
+        </form>
       </div>
     </section>
 
     <section class="grid-3">
       <div class="panel">
         <h3 style="margin-top:0">一人回し（vs AI / 両面手動）</h3>
-        <p class="muted">盤面のカードを直接クリックして操作。ホバーや右クリック / i ボタンで効果テキストを即確認できます。</p>
+        <p class="muted">盤面のカードを直接クリックして操作。効果テキスト表示・画像表示の切替やヨコ90°回転に対応。</p>
       </div>
       <div class="panel">
-        <h3 style="margin-top:0">デッキビルダー</h3>
-        <p class="muted">50枚・クラス一致・枚数上限などの構築ルールをリアルタイム検証し、ローカル保存してそのまま一人回し可能。</p>
+        <h3 style="margin-top:0">デッキビルダー &amp; コード発行</h3>
+        <p class="muted">50枚・クラス一致・枚数上限をリアルタイム検証。ブラウザ保存と 7C1- デッキコードの書き出し・読込が可能。</p>
       </div>
       <div class="panel">
         <h3 style="margin-top:0">カード &amp; Q&amp;A 一覧</h3>
@@ -48,5 +63,13 @@
       </div>
     </section>
   </main>
+  <script>
+    document.getElementById("joinRoomForm").addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const rid = document.getElementById("joinRoomInput").value.trim();
+      if (!rid) return;
+      location.href = `./battle.html?room=${encodeURIComponent(rid)}`;
+    });
+  </script>
 </body>
 </html>
