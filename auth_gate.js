@@ -30,7 +30,15 @@
     location.reload();
   };
 
-  if (isUnlocked()) return;
+  let resolveUnlock = null;
+  const unlockPromise = new Promise((res) => { resolveUnlock = res; });
+  window.when7cUnlocked = () => (isUnlocked() ? Promise.resolve(true) : unlockPromise);
+  window.get7cAuthToken = () => (isUnlocked() ? TARGET_HASH : "");
+
+  if (isUnlocked()) {
+    resolveUnlock(true);
+    return;
+  }
 
   // Hide page content immediately before first paint
   document.documentElement.classList.add("is-locked");
@@ -154,6 +162,7 @@
         markUnlocked();
         document.documentElement.classList.remove("is-locked");
         gate.remove();
+        if (resolveUnlock) resolveUnlock(true);
       } else {
         err.textContent = "パスワードが違います";
         input.value = "";

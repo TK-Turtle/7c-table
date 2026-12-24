@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
+  <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
   <title>Battle | 7C Sim</title>
   <link rel="stylesheet" href="./style.css" />
   <script src="./auth_gate.js"></script>
@@ -27,6 +28,7 @@
       <button id="artToggleBtn" class="btn sm only-wide" type="button">画像: OFF</button>
       <button id="aiStepBtn" class="btn sm only-wide" type="button">AI 1手</button>
       <button id="historyModalBtn" class="btn sm only-wide" type="button">履歴</button>
+      <button id="p2pModalBtn" class="btn sm" type="button">オンライン対戦</button>
       <button id="menuModalBtn" class="btn sm" type="button">メニュー</button>
       <a href="./deck.html" class="btn sm only-wide">Deck</a>
     </div>
@@ -83,11 +85,17 @@
 
   <script type="module">
     import { NijinanaWasm } from "./wasm_bridge.js";
+    import { P2PBattleClient } from "./p2p.js";
 
     let wasm = null;
     let cards = [];
     let decks = [];
     let soloMode = "cpu"; // "cpu" (vs AI, P1 view) | "solo" (manual 2P, full reveal)
+    let p2pMode = null; // null | "host" (P1) | "guest" (P2)
+    let p2pStatus = "未接続";
+    let p2pRoomId = "";
+    let p2pPendingRematch = null;
+    let p2pClient = null;
     let showArt = false;  // clean studio typographic face by default (toggleable!)
     let selectedP1Key = "preset:0";
     let selectedP2Key = "preset:1";
@@ -394,6 +402,9 @@
         render();
       });
       quickRow.appendChild(qArt);
+      const qP2p = el("button", "btn sm primary", p2pMode ? "オンライン対戦 (接続中)" : "オンライン対戦");
+      qP2p.addEventListener("click", () => { closeModal(); openP2pModal(); });
+      quickRow.appendChild(qP2p);
       const qHist = el("button", "btn sm", "対戦履歴");
       qHist.addEventListener("click", () => { closeModal(); openHistoryModal(); });
       quickRow.appendChild(qHist);
@@ -424,11 +435,277 @@
       openModal("設定・リプレイ記録", wrap);
     }
 
-    function doStep(actionIdx, record = true) {
+    function mySeatIndex() {
+      return p2pMode === "guest" ? 1 : 0;
+    }
+
+    function updateP2pHud() {
+      const btn = document.getElementById("p2pModalBtn");
+      if (!btn) return;
+      if (p2pMode === "host") {
+        btn.textContent = "P2P: P1(ホスト)";
+        btn.classList.add("online-live");
+      } else if (p2pMode === "guest") {
+        btn.textContent = "P2P: P2(ゲスト)";
+        btn.classList.add("online-live");
+      } else {
+        btn.textContent = "オンライン対戦";
+        btn.classList.remove("online-live");
+      }
+    }
+
+    function doStep(actionIdx, record = true, fromRemote = false) {
+      if (p2pMode) {
+        const st = wasm.getState(mySeatIndex());
+        const expectedActor = fromRemote ? (1 - mySeatIndex()) : mySeatIndex();
+        if (st.winner !== null || st.decisionPlayer !== expectedActor) return;
+        if (wasm.step(actionIdx)) {
+          const seq = currentSession.steps.length;
+          if (record) currentSession.steps.push({ type: "step", idx: actionIdx });
+          if (!fromRemote && p2pClient) p2pClient.sendAction(seq, actionIdx);
+        }
+        render();
+        return;
+      }
       if (wasm.step(actionIdx)) {
         if (record) currentSession.steps.push({ type: "step", idx: actionIdx });
       }
       maybeAutoCpu();
+    }
+
+    function initP2pClient() {
+      if (p2pClient) return p2pClient;
+      p2pClient = new P2PBattleClient({
+        onStatus: (txt) => {
+          p2pStatus = txt;
+          const elSt = document.getElementById("p2pStatusText");
+          if (elSt) elSt.textContent = txt;
+        },
+        onStart: (payload) => {
+          p2pMode = p2pClient.role;
+          p2pPendingRematch = null;
+          currentSeed = payload.seed;
+          const ok = wasm.initCustom(
+            payload.seed,
+            payload.p1Deck.ch, payload.p1Deck.cards,
+            payload.p2Deck.ch, payload.p2Deck.cards
+          );
+          if (!ok) {
+            alert("対戦デッキの初期化に失敗しました");
+            return;
+          }
+          currentSession = {
+            seed: payload.seed,
+            p1: payload.p1Deck,
+            p2: payload.p2Deck,
+            steps: []
+          };
+          updateP2pHud();
+          closeModal();
+          render();
+        },
+        onAction: (msg) => {
+          if (!p2pMode || !Number.isInteger(msg.idx) || msg.idx < 0) return;
+          if (Number.isInteger(msg.seq) && msg.seq !== currentSession.steps.length) return;
+          doStep(msg.idx, true, true);
+        },
+        onResync: (msg) => {
+          const data = msg.session;
+          if (!data || !wasm.initCustom(data.seed, data.p1.ch, data.p1.cards, data.p2.ch, data.p2.cards)) return;
+          currentSeed = data.seed;
+          currentSession = { seed: data.seed, p1: data.p1, p2: data.p2, steps: [] };
+          for (const st of data.steps || []) {
+            if (st.type === "step") {
+              wasm.step(st.idx);
+              currentSession.steps.push(st);
+            }
+          }
+          render();
+        },
+        onRematchReq: (msg) => {
+          p2pPendingRematch = msg.deck || p2pClient.remoteDeck;
+          if (p2pClient && msg.deck) p2pClient.remoteDeck = msg.deck;
+          p2pStatus = "相手から再戦リクエストが届いています";
+          render();
+          if (confirm("相手から再戦リクエストが届きました。新しいシードで再戦を開始しますか？")) {
+            p2pClient.startRematch(resolveDeck(selectedP1Key));
+          }
+        },
+        onDisconnect: (reason) => {
+          p2pMode = null;
+          p2pRoomId = "";
+          p2pStatus = reason || "切断されました";
+          updateP2pHud();
+          render();
+        },
+        onError: (errMsg) => {
+          p2pStatus = errMsg;
+          const elSt = document.getElementById("p2pStatusText");
+          if (elSt) elSt.textContent = errMsg;
+        }
+      });
+      return p2pClient;
+    }
+
+    function openP2pModal(prefillRoom = "") {
+      const client = initP2pClient();
+      const wrap = el("div", "p2p-box");
+
+      const stEl = el("div", "p2p-status", `状態: ${p2pStatus}`);
+      stEl.id = "p2pStatusText";
+      wrap.appendChild(stEl);
+
+      // Deck selector for local player
+      const deckRow = el("div", "field");
+      deckRow.appendChild(el("label", "", "使用する自分のデッキ"));
+      const deckSel = document.createElement("select");
+      for (const opt of getAllDeckOptions()) {
+        const o = document.createElement("option");
+        o.value = opt.key;
+        o.textContent = opt.label;
+        if (opt.key === selectedP1Key) o.selected = true;
+        deckSel.appendChild(o);
+      }
+      deckSel.addEventListener("change", () => { selectedP1Key = deckSel.value; });
+      deckRow.appendChild(deckSel);
+      wrap.appendChild(deckRow);
+
+      if (p2pMode) {
+        const roleLabel = p2pMode === "host" ? "P1 (ホスト)" : "P2 (ゲスト)";
+        wrap.appendChild(el("div", "p2p-room-code", `接続中: ${roleLabel} / Room: ${p2pRoomId || client.roomId || "-"}`));
+
+        const actRow = el("div", "hud-group");
+        if (p2pMode === "host") {
+          const rematchBtn = el("button", "btn sm decide", "新しいシードで再戦");
+          rematchBtn.type = "button";
+          rematchBtn.addEventListener("click", () => {
+            client.startRematch(resolveDeck(selectedP1Key));
+          });
+          actRow.appendChild(rematchBtn);
+
+          const syncBtn = el("button", "btn sm", "盤面を再同期");
+          syncBtn.type = "button";
+          syncBtn.addEventListener("click", () => {
+            client.sendResync(currentSession);
+            stEl.textContent = "状態: 相手へ盤面を再送信しました";
+          });
+          actRow.appendChild(syncBtn);
+        } else {
+          const reqBtn = el("button", "btn sm decide", "ホストへ再戦リクエスト");
+          reqBtn.type = "button";
+          reqBtn.addEventListener("click", () => {
+            client.requestRematch(resolveDeck(selectedP1Key));
+            stEl.textContent = "状態: 再戦リクエストを送信しました";
+          });
+          actRow.appendChild(reqBtn);
+        }
+
+        const discBtn = el("button", "btn sm danger", "切断して一人回しへ戻る");
+        discBtn.type = "button";
+        discBtn.addEventListener("click", () => {
+          client.disconnect(false);
+          closeModal();
+        });
+        actRow.appendChild(discBtn);
+        wrap.appendChild(actRow);
+      } else {
+        // Host section
+        const hostCard = el("div", "detail-text");
+        hostCard.appendChild(el("strong", "", "1. ルームを作成する（ホスト / P1）"));
+        const hostBtn = el("button", "btn decide", "ルームを作成して招待リンク発行");
+        hostBtn.type = "button";
+        hostBtn.style.width = "100%";
+        hostBtn.style.marginTop = "6px";
+        const inviteArea = el("div", "");
+        inviteArea.style.marginTop = "8px";
+
+        const renderInvite = (rid) => {
+          inviteArea.replaceChildren();
+          inviteArea.appendChild(el("div", "p2p-room-code", rid));
+          const url = `${location.origin}${location.pathname}?room=${encodeURIComponent(rid)}`;
+          const copyRow = el("div", "hud-group");
+          copyRow.style.marginTop = "6px";
+          const copyUrlBtn = el("button", "btn sm primary", "招待URLをコピー");
+          copyUrlBtn.type = "button";
+          copyUrlBtn.addEventListener("click", async () => {
+            try {
+              await navigator.clipboard.writeText(url);
+              copyUrlBtn.textContent = "コピーしました！";
+              setTimeout(() => { copyUrlBtn.textContent = "招待URLをコピー"; }, 1800);
+            } catch {
+              prompt("この招待URLを相手に送ってください", url);
+            }
+          });
+          const copyIdBtn = el("button", "btn sm", "IDのみコピー");
+          copyIdBtn.type = "button";
+          copyIdBtn.addEventListener("click", async () => {
+            try {
+              await navigator.clipboard.writeText(rid);
+              copyIdBtn.textContent = "コピー完了";
+              setTimeout(() => { copyIdBtn.textContent = "IDのみコピー"; }, 1500);
+            } catch {
+              prompt("ルームID", rid);
+            }
+          });
+          copyRow.appendChild(copyUrlBtn);
+          copyRow.appendChild(copyIdBtn);
+          inviteArea.appendChild(copyRow);
+        };
+
+        if (p2pRoomId && client.role === "host") renderInvite(p2pRoomId);
+
+        hostBtn.addEventListener("click", async () => {
+          hostBtn.disabled = true;
+          try {
+            const d = resolveDeck(selectedP1Key);
+            const tok = window.get7cAuthToken ? window.get7cAuthToken() : "";
+            const rid = await client.host(d, tok);
+            p2pRoomId = rid;
+            renderInvite(rid);
+          } catch (e) {
+            stEl.textContent = `エラー: ${e.message}`;
+          } finally {
+            hostBtn.disabled = false;
+          }
+        });
+        hostCard.appendChild(hostBtn);
+        hostCard.appendChild(inviteArea);
+        wrap.appendChild(hostCard);
+
+        // Join section
+        const joinCard = el("div", "detail-text");
+        joinCard.appendChild(el("strong", "", "2. ルームに参加する（ゲスト / P2）"));
+        const roomIn = document.createElement("input");
+        roomIn.type = "text";
+        roomIn.placeholder = "ルームID (例: 7c-a1b2c3d4e5f60708)";
+        roomIn.value = prefillRoom || "";
+        roomIn.style.marginTop = "6px";
+        joinCard.appendChild(roomIn);
+
+        const joinBtn = el("button", "btn primary", "このルームに参加する");
+        joinBtn.type = "button";
+        joinBtn.style.width = "100%";
+        joinBtn.style.marginTop = "6px";
+        joinBtn.addEventListener("click", async () => {
+          joinBtn.disabled = true;
+          try {
+            const d = resolveDeck(selectedP1Key);
+            const tok = window.get7cAuthToken ? window.get7cAuthToken() : "";
+            p2pRoomId = roomIn.value.trim();
+            await client.join(p2pRoomId, d, tok);
+          } catch (e) {
+            stEl.textContent = `エラー: ${e.message}`;
+          } finally {
+            joinBtn.disabled = false;
+          }
+        });
+        joinCard.appendChild(joinBtn);
+        wrap.appendChild(joinCard);
+
+        wrap.appendChild(el("div", "muted", "※ WebRTC P2P方式（ポート開放不要）。内々利用向けのため、対戦相手とは直接P2P接続されます。"));
+      }
+
+      openModal("オンライン対戦 (WebRTC P2P)", wrap);
     }
 
     function buildActionIndex(actions) {
@@ -742,7 +1019,7 @@
       // Header row
       const meta = el("div", "seat-meta");
       const left = el("div", "seat-id");
-      left.appendChild(el("span", `seat-tag ${isTop ? "theirs" : "mine"}`, isTop ? "P2 / 相手" : "P1 / 自分"));
+      left.appendChild(el("span", `seat-tag ${isTop ? "theirs" : "mine"}`, `P${pIdx + 1} / ${isTop ? "相手" : "自分"}`));
       const ch = cards[pl.channelDefId];
       left.appendChild(el("strong", "", `${ch.name} (${classText(ch.classes)})`));
       meta.appendChild(left);
@@ -809,42 +1086,54 @@
         nextBtn.onclick = null;
       }
 
-      document.getElementById("promptBar").textContent = state.prompt;
+      const isWaitingOpp = Boolean(p2pMode && state.winner === null && state.decisionPlayer !== mySeatIndex());
+      document.getElementById("promptBar").textContent = isWaitingOpp
+        ? `⏳ 相手の操作を待機中... (${state.prompt})`
+        : state.prompt;
 
       const abox = document.getElementById("actionsBox");
       abox.replaceChildren();
-      for (const a of actMap.general) {
-        const cls = ["mulliganKeep", "yes"].includes(a.kind) ? "btn sm decide" : "btn sm";
-        const b = el("button", cls, a.label);
-        b.type = "button";
-        b.addEventListener("click", () => doStep(a.idx));
-        abox.appendChild(b);
+      if (!isWaitingOpp) {
+        for (const a of actMap.general) {
+          const cls = ["mulliganKeep", "yes"].includes(a.kind) ? "btn sm decide" : "btn sm";
+          const b = el("button", cls, a.label);
+          b.type = "button";
+          b.addEventListener("click", () => doStep(a.idx));
+          abox.appendChild(b);
+        }
       }
 
       const vBox = document.getElementById("visualChoices");
       vBox.replaceChildren();
-      for (const a of actMap.visualCards) {
-        if (cards[a.defId]) {
-          vBox.appendChild(buildCardTile(a.defId, null, [a]));
-        } else {
-          const b = el("button", "btn sm", a.label);
-          b.type = "button";
-          b.addEventListener("click", () => doStep(a.idx));
-          vBox.appendChild(b);
+      if (!isWaitingOpp) {
+        for (const a of actMap.visualCards) {
+          if (cards[a.defId]) {
+            vBox.appendChild(buildCardTile(a.defId, null, [a]));
+          } else {
+            const b = el("button", "btn sm", a.label);
+            b.type = "button";
+            b.addEventListener("click", () => doStep(a.idx));
+            vBox.appendChild(b);
+          }
         }
       }
     }
 
     function render() {
-      const persp = soloMode === "solo" ? 2 : 0;
+      const mySeat = mySeatIndex();
+      const oppSeat = 1 - mySeat;
+      const persp = p2pMode ? mySeat : (soloMode === "solo" ? 2 : 0);
       const state = wasm.getState(persp);
-      const actions = wasm.getLegalActions();
+      const isWaitingOpp = Boolean(p2pMode && state.winner === null && state.decisionPlayer !== mySeat);
+      const actions = isWaitingOpp ? [] : wasm.getLegalActions();
       const actMap = buildActionIndex(actions);
 
-      document.getElementById("undoBtn").disabled = !state.canUndo;
+      document.getElementById("undoBtn").disabled = Boolean(p2pMode) || !state.canUndo;
+      document.getElementById("aiStepBtn").disabled = Boolean(p2pMode);
+      document.getElementById("rerollBtn").disabled = Boolean(p2pMode);
       renderPhaseBar(state, actMap);
-      renderSeat("p2Zone", 1, state, actMap, true);
-      renderSeat("p1Zone", 0, state, actMap, false);
+      renderSeat("p2Zone", oppSeat, state, actMap, true);
+      renderSeat("p1Zone", mySeat, state, actMap, false);
     }
 
     function maybeAutoCpu() {
@@ -907,6 +1196,7 @@
     }
 
     async function boot() {
+      if (window.when7cUnlocked) await window.when7cUnlocked();
       const [cardsResp, decksResp, wasmInst] = await Promise.all([
         fetch("./data/cards.json").then((r) => r.json()),
         fetch("./data/decks.json").then((r) => r.json()),
@@ -946,6 +1236,7 @@
       });
       document.getElementById("deckModalBtn").addEventListener("click", openDeckModal);
       document.getElementById("historyModalBtn").addEventListener("click", openHistoryModal);
+      document.getElementById("p2pModalBtn").addEventListener("click", () => openP2pModal());
       document.getElementById("menuModalBtn").addEventListener("click", openMenuModal);
       document.getElementById("modalCloseBtn").addEventListener("click", closeModal);
       document.getElementById("appModal").addEventListener("click", (ev) => {
@@ -956,6 +1247,8 @@
       });
 
       startNewGame(42);
+      const urlRoom = new URLSearchParams(location.search).get("room");
+      if (urlRoom) openP2pModal(urlRoom);
     }
     boot().catch((e) => {
       document.getElementById("promptBar").textContent = `初期化エラー: ${e.message}`;

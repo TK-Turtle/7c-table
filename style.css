@@ -839,3 +839,46 @@ body.battle-body {
   0%, 100% { box-shadow: 0 0 0 2px rgba(229, 147, 10, 0.48); }
   50% { box-shadow: 0 0 0 4px rgba(229, 147, 10, 0.25); }
 }
+
+/* Online P2P Battle UI */
+.btn.online-live {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: #fff;
+}
+.p2p-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.p2p-status {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+.p2p-room-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.95rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  background: #eef4ff;
+  border: 1.5px solid #b5cdfa;
+  color: #1649a8;
+  border-radius: 8px;
+  padding: 8px 10px;
+  text-align: center;
+  user-select: all;
+}
+.p2p-wait-banner {
+  background: #fff4d6;
+  color: #8a5100;
+  border: 1px solid #f0c36d;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 0.74rem;
+  font-weight: 900;
+}
