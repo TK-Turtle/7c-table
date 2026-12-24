@@ -39,11 +39,11 @@
       <p class="muted" style="margin-bottom:10px">
         ホストが部屋を建てて招待URLまたはルームIDを共有するだけで、ブラウザ同士でそのまま対戦できます。
       </p>
-      <div class="zone-row" style="align-items:stretch">
+      <div class="zone-row join-room-row">
         <a class="btn decide" href="./battle.html?p2p=host">部屋を建てる（ホスト / P1）</a>
-        <form id="joinRoomForm" class="hud-group" style="flex:1;min-width:240px">
-          <input id="joinRoomInput" type="text" placeholder="ルームID (例: 7c-a1b2c3d4e5f60708)" style="flex:1" required />
-          <button class="btn primary" type="submit">部屋に参加（P2）</button>
+        <form id="joinRoomForm" class="join-room-form">
+          <input id="joinRoomInput" type="text" placeholder="ルームID (例: 7c-a1b2c3d4e5f60708)" required />
+          <button class="btn primary" type="submit"><span class="lbl-wide">部屋に参加（P2）</span><span class="lbl-short">参加 (P2)</span></button>
         </form>
       </div>
     </section>
